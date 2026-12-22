@@ -132,13 +132,13 @@ def props():
     door(*cell(2,0),True); door(*cell(3,0),False)
     # fish shop sign (2 wide, 1 high) at (0,1)
     x,y=cell(0,1); c.rect(x,y,1024,Q,'#24506b'); c.dabs(140,['#3a7390','#183a55'],(40,140),(.1,.2),(-.05,.05),8,(x,y,1024,Q),blur=4,wrap=False)
-    c.line([(x+26,y+26),(x+998,y+26),(x+998,y+Q-26),(x+26,y+Q-26)],'#f2c75c',12,1,curve=False,close=True); c.text("BRUNO'S",x+600,y+165,150,'#fff1d2',FONT); c.text('FISH & TACKLE',x+610,y+345,92,'#f6a13a',FONT)
+    c.line([(x+26,y+26),(x+998,y+26),(x+998,y+Q-26),(x+26,y+Q-26)],'#f2c75c',12,1,curve=False,close=True); c.text("BRUNO'S",x+650,y+165,140,'#fff1d2',FONT); c.text('FISH & TACKLE',x+655,y+345,82,'#f6a13a',FONT)
     def fish(cx,cy,s,b,b2):
         c.poly([(cx-s,cy),(cx-s*.55,cy-s*.42),(cx+s*.1,cy-s*.44),(cx+s*.62,cy-s*.08),(cx+s*1.05,cy-s*.42),(cx+s*.95,cy),(cx+s*1.05,cy+s*.42),(cx+s*.62,cy+s*.08),(cx+s*.1,cy+s*.44),(cx-s*.55,cy+s*.42)],b,1,0,True)
         c.poly([(cx-s*.95,cy+s*.05),(cx-s*.4,cy+s*.02),(cx+s*.3,cy+s*.04),(cx+s*.1,cy+s*.40),(cx-s*.55,cy+s*.38)],b2,.8,2,True); c.c.drawCircle(cx-s*.62,cy-s*.10,s*.10,c.P('#ffffff')); c.c.drawCircle(cx-s*.64,cy-s*.10,s*.055,c.P('#1a1a22'))
         c.line([(cx-s*.35,cy-s*.28),(cx-s*.26,cy),(cx-s*.35,cy+s*.26)],shade(b,-.45),6,.8)
         for i in range(3): c.line([(cx-s*.1+i*s*.2,cy-s*.18),(cx-s*.03+i*s*.2,cy),(cx-s*.1+i*s*.2,cy+s*.18)],shade(b,-.3),5,.6)
-    fish(x+180,y+250,130,'#f08a3c','#ffe0ac')
+    fish(x+172,y+250,112,'#f08a3c','#ffe0ac')
     # small signs
     x,y=cell(2,2); c.rect(x,y,Q,Q,'#e9d7b2'); c.dabs(60,['#fff3d6','#c7ad80'],(30,110),(.1,.2),(-.1,.1),7,(x,y,Q,Q),blur=3,wrap=False); c.text('CAFÉ',x+256,y+140,130,'#7a3b2c',FONT)
     c.poly([(x+150,y+250),(x+330,y+250),(x+310,y+410),(x+170,y+410)],'#c9553a'); c.line([(x+330,y+280),(x+395,y+290),(x+380,y+360),(x+318,y+365)],'#c9553a',20); [c.line([(x+190+i*50,y+230),(x+180+i*50,y+205),(x+195+i*50,y+180)],'#a58a68',9,.7) for i in range(3)]

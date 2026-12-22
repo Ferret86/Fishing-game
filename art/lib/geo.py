@@ -70,7 +70,7 @@ class Mesh:
         uv=[[(uo,v0),(uL,v0),(uL,v1),(uo,v1)],[(uo,v0),(uo,v1),(uL,v1),(uL,v0)],[(uo,v0),(uo,v0+m),(uL,v0+m),(uL,v0)],[(uo,v0),(uL,v0),(uL,v0+m),(uo,v0+m)]]
         if ends:
             e=min(.06,w*usc); fs+=[(0,3,2,1),(4,5,6,7)]; uv+=[[(uo,v0),(uo+.02,v0),(uo+.02,v1),(uo,v1)]]*2
-        return s.add(vs,fs,mat,uv,col,0)
+        return s.add(vs,[f[::-1] for f in fs],mat,[u[::-1] for u in uv],col,0)
     def boxuv(s, mat):
         sc=TEXSCALE.get(mat,1/2.0); ox,oy=s.rng.random(),s.rng.random()
         M=s.M[-1]; S=M.to_scale()
@@ -181,7 +181,7 @@ def ao(m, dist=2.0, rays=20, strength=.6, bvh=None, floor=None, tint=(.55,.62,.8
         out.append(row)
     return out
 
-def images(names, folder):
+def images(names, folder, alias={}):
     """create one blender material per texture name (PNG base colour, matte)"""
     mats={}
     for n in names:
@@ -189,7 +189,7 @@ def images(names, folder):
         try: mt.use_nodes=True
         except Exception: pass
         nt=mt.node_tree; bs=next(x for x in nt.nodes if x.type=='BSDF_PRINCIPLED'); bs.inputs['Roughness'].default_value=1; bs.inputs['Metallic'].default_value=0
-        im=bpy.data.images.load(f'{folder}/{n}.png',check_existing=True); tx=nt.nodes.new('ShaderNodeTexImage'); tx.image=im
+        im=bpy.data.images.load(f'{folder}/{alias.get(n,n)}.png',check_existing=True); tx=nt.nodes.new('ShaderNodeTexImage'); tx.image=im
         nt.links.new(tx.outputs['Color'],bs.inputs['Base Color']); mats[n]=mt
     return mats
 
