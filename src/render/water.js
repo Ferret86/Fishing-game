@@ -9,12 +9,14 @@ export class Water {
     this.u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, deep: { value: new THREE.Color('#1f6f80') }, mid: { value: new THREE.Color('#349aa0') }, shal: { value: new THREE.Color('#7fd0bd') }, light: { value: 1 }, sky: { value: new THREE.Color('#a9cfe0') }, refl: { value: 1 }, rip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, wake: { value: new THREE.Vector4(0, 0, 0, 0) } }]);
     this.u.depth = { value: depthTex }; this.u.mirror = { value: this.rt.texture }; this.u.pm = { value: this.mat4 };
     const mat = new THREE.ShaderMaterial({ uniforms: this.u, fog: true, toneMapped: false,
-      vertexShader: `varying vec3 w; varying vec4 m; uniform mat4 pm; uniform float t; #include <common>
+      vertexShader: `varying vec3 w; varying vec4 m; uniform mat4 pm; uniform float t;
+        #include <common>
         #include <fog_pars_vertex>
         void main(){ vec4 p=modelMatrix*vec4(position,1.); float d=1.-smoothstep(20.,90.,distance(p.xz,cameraPosition.xz)); p.y+=d*.055*(sin(p.x*.5+t*.9)+sin(p.z*.42-t*.7)); w=p.xyz; m=pm*vec4(p.x,0.,p.z,1.); vec4 mvPosition=viewMatrix*p; gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
         }`,
-      fragmentShader: `varying vec3 w; varying vec4 m; uniform sampler2D mirror,depth; uniform float t,light,refl; uniform vec3 sun,sunDir,deep,mid,shal,sky; uniform vec4 rip[6]; uniform vec4 wake; #include <common>
+      fragmentShader: `varying vec3 w; varying vec4 m; uniform sampler2D mirror,depth; uniform float t,light,refl; uniform vec3 sun,sunDir,deep,mid,shal,sky; uniform vec4 rip[6]; uniform vec4 wake;
+        #include <common>
         #include <fog_pars_fragment>
         float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
         float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }

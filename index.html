@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Tangerine Bay</title>
+<meta name="claude:search" content="Tangerine Bay fishing game harbor low-poly 3D playable">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Tangerine Bay"></canvas>
+<div id="hud" hidden>
+  <div id="purse" class="cut"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 1h7l5 6-1 8-6 4-8-2-3-7z" fill="#f0b22c"/><path d="M8 4h5l3 4-1 5-4 3-5-2-2-4z" fill="#ffd873"/></svg><b id="coins">0</b><i></i><span id="clock"></span></div>
+  <div id="bucket" class="cut"></div>
+  <div id="quest" class="cut"></div>
+  <div id="prompt"></div>
+  <div id="charge"><i></i></div>
+  <div id="bite">!</div>
+  <div id="fight"><div class="bar"><i class="safe"></i><i class="needle"></i></div><div class="row"><span class="l">◀</span><span class="d"></span><span class="r">▶</span></div><p></p></div>
+  <div id="tip" class="cut"></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="touch"><div id="stick"><i></i></div><button data-k="menu" class="cut tm">≡</button><button data-k="journal" class="cut tj"></button><button data-k="cancel" class="cut tc">✕</button><button data-k="use" class="cut tu"></button><button data-k="act" class="cut ta"></button></div>
+<div id="panel"></div>
+<div id="load"><h1>Tangerine Bay</h1><div class="track"><i></i></div></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

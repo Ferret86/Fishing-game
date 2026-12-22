@@ -22,9 +22,9 @@ export const FISH = {
 export const ORDER = Object.keys(FISH);
 export const RARITY = [['Common', 'Gewöhnlich', '#6f8f86'], ['Uncommon', 'Ungewöhnlich', '#3f86a5'], ['Rare', 'Selten', '#b4527e'], ['Legendary', 'Legendär', '#e07a1c']];
 export const RODS = [
-  { id: 0, n: ['Hand-me-down rod', 'Geerbte Rute'], p: 0, cast: 11, power: .55, d: ['Bent, beloved, a bit bitten.', 'Verbogen, geliebt, leicht angeknabbert.'] },
-  { id: 1, n: ['Harbor rod', 'Hafenrute'], p: 120, cast: 16, power: .8, d: ['Longer casts and a steadier line.', 'Weitere Würfe und eine ruhigere Schnur.'] },
-  { id: 2, n: ['Tangerine Special', 'Mandarine Spezial'], p: 480, cast: 22, power: 1.15, d: ['Bruno’s masterpiece. Made for giants.', 'Brunos Meisterstück. Für Riesen gebaut.'] }];
+  { id: 0, n: ['Hand-me-down rod', 'Geerbte Rute'], p: 0, cast: 11, power: .58, d: ['Bent, beloved, a bit bitten.', 'Verbogen, geliebt, leicht angeknabbert.'] },
+  { id: 1, n: ['Harbor rod', 'Hafenrute'], p: 120, cast: 16, power: .75, d: ['Longer casts and a steadier line.', 'Weitere Würfe und eine ruhigere Schnur.'] },
+  { id: 2, n: ['Tangerine Special', 'Mandarine Spezial'], p: 480, cast: 22, power: .95, d: ['Bruno’s masterpiece. Made for giants.', 'Brunos Meisterstück. Für Riesen gebaut.'] }];
 export const BAITS = {
   worm: { n: ['Worms', 'Würmer'], p: 0, wait: 1, rare: 1, d: ['Free from the flower bed, never run out.', 'Gratis aus dem Beet, gehen nie aus.'] },
   shrimp: { n: ['Shrimp ×5', 'Garnelen ×5'], p: 20, wait: .55, rare: 1.5, d: ['Bites come faster, better fish too.', 'Es beißt schneller, auch bessere Fische.'] },
@@ -52,7 +52,7 @@ export const QUESTS = [
     done: ['He’s real. He’s REAL! …Go on, old boy, swim home. And you, you’re the finest angler this bay has ever had.', 'Es gibt ihn. Es GIBT ihn! …Na los, alter Junge, schwimm heim. Und du bist die beste Anglerin, die diese Bucht je hatte.'] },
 ];
 export const NPC = {
-  maren: { n: ['Maren', 'Maren'], pos: [-.35, 23.7], yaw: 2.6, idle: [['The sea and I have an agreement. I sit, it glitters.', 'Das Meer und ich haben eine Abmachung. Ich sitze, es glitzert.'], ['Pull against the fish, dear, never with it.', 'Zieh gegen den Fisch, mein Schatz, nie mit ihm.'], ['If the line hums, let go for a moment.', 'Wenn die Schnur singt, lass kurz locker.']] },
+  maren: { n: ['Maren', 'Maren'], pos: [2.86, 22.8], yaw: -1.57, sit: true, idle: [['The sea and I have an agreement. I sit, it glitters.', 'Das Meer und ich haben eine Abmachung. Ich sitze, es glitzert.'], ['Pull against the fish, dear, never with it.', 'Zieh gegen den Fisch, mein Schatz, nie mit ihm.'], ['If the line hums, let go for a moment.', 'Wenn die Schnur singt, lass kurz locker.']] },
   bruno: { n: ['Bruno', 'Bruno'], pos: [-4.4, -4.9], yaw: 0, shop: true, idle: [['Fresh, honest and slightly wet. The shop, I mean.', 'Frisch, ehrlich und leicht feucht. Also der Laden.']] },
   pip: { n: ['Pip', 'Pip'], pos: [4.2, -4.6], yaw: .4, s: .74, idle: [['I counted all the seagulls. There’s one!', 'Ich hab alle Möwen gezählt. Da ist eine!'], ['The cat on the crate is called Captain.', 'Die Katze auf der Kiste heißt Käpt’n.'], ['One day I’ll be taller than the lighthouse.', 'Irgendwann bin ich größer als der Leuchtturm.']] },
 };
