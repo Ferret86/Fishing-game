@@ -79,7 +79,7 @@ class Game {
   }
   camera(dt, still) {
     const c = this.cam, me = this.me, o = me.o, F = this.fishing, W = this.world, U = this.ui, pos = new V(), look = new V(); let fov = 46, k = 14, port = c.aspect < .85;
-    if (this.state === 'title') { const a = W.time * .18, h = 2.62; const px = o.position.x + .55 + Math.sin(a) * .07, pz = o.position.z + 1.62; pos.set(px, h + .03 * Math.sin(a * 1.3), pz); look.set(port ? .3 : -.52, port ? 2.35 : 2.60, 19.3); fov = port ? 58 : 40; k = 60; }
+    if (this.state === 'title') { const a = W.time * .18, h = 2.62; const px = o.position.x + .55 + Math.sin(a) * .07, pz = o.position.z + 1.62; pos.set(px, h + .03 * Math.sin(a * 1.3), pz); look.set(port ? -.27 : -.52, port ? 2.22 : 2.60, 19.3); fov = port ? 58 : 40; k = 60; }
     else if (F.st === 'show') { const y = o.rotation.y + (port ? .12 : -.32), f = new V(Math.sin(y), 0, Math.cos(y)), r = new V(f.z, 0, -f.x); pos.copy(o.position).addScaledVector(f, 2.15).add(new V(0, 1.42, 0)); look.copy(o.position).add(new V(0, port ? .95 : 1.22, 0)).addScaledVector(r, port ? 0 : .38); fov = 42; k = 5; }
     else if (U.open === 'say' && this.talker) { const a = o.position.clone(), b = this.talker.o.position.clone(), hb = this.talker.rig.pos('head').y, m = a.clone().lerp(b, .60), d = b.clone().sub(a).setY(0).normalize(), r = new V(d.z, 0, -d.x), v = NPC[this.talker.id].cam || 1; pos.copy(a).addScaledVector(d, -.95).addScaledVector(r, -1.25 * v).setY(Math.max(o.position.y + 1.5, hb + .22)); look.copy(m).setY(hb - .10); fov = 40; k = 5; const dr = pos.clone().sub(look), L = dr.length(); dr.normalize(); pos.copy(look).addScaledVector(dr, Math.max(1.2, W.boom(look, dr, L))); }
     else {

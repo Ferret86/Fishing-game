@@ -1,2 +1,2 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1200, modulePreload: { polyfill: false } } });
+export default defineConfig({ base: './', plugins: [{ name: 'no-crossorigin', transformIndexHtml: { order: 'post', handler: (h) => h.replaceAll(' crossorigin', '') } }], build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1200, modulePreload: { polyfill: false } } });

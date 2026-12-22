@@ -1,0 +1,41 @@
+# Tangerine Bay
+
+Ein gemütliches 3D-Angelspiel in einem kleinen, handbemalten Hafenort. Spielbar im Browser und als Desktop-App (Grundlage für Steam).
+
+![Hafenansicht](docs/concept.jpg)
+
+## Starten
+
+```
+npm install
+npm run dev        # http://localhost:5199
+npm run desktop    # Desktop-Fenster (Electron)
+npm run build      # fertige Web-Version in dist/
+npm run pack:win   # Windows-Ordner für Steam in release/ (auch pack:linux, pack:mac)
+npm test           # spielt die ganze Geschichte automatisch durch (npm run dev muss laufen)
+```
+
+## Steuerung
+
+| | Tastatur und Maus | Gamepad |
+|---|---|---|
+| Laufen, steuern | WASD, Umschalt zum Rennen | linker Stick, LT |
+| Umsehen | Maus | rechter Stick |
+| Auswerfen, anhauen, kurbeln | linke Maustaste oder Leertaste | A oder RT |
+| Reden, einsteigen | E | X |
+| Rute wegstecken | Q | B |
+| Fischalbum | J | Y |
+| Pause | Esc | Start |
+
+Auf Touchgeräten erscheinen eigene Knöpfe.
+
+## Aufbau
+
+- `art/` Python-Skripte, die alle Modelle in Blender (`bpy`) bauen und alle Texturen malen. Bearbeitbare Quellen liegen in `art/blend/`.
+- `public/assets/` exportierte GLB-Dateien.
+- `src/render/PaintedMaterial.js` das wiederverwendbare Material: gemalte Farbe × Tönung, weiches Licht, matt. Keine Konturen, keine Toon-Stufen, kein Bloom.
+- `src/render/water.js` Wasser mit gebrochenen Spiegelungen.
+- `src/game/` Figur, Welt, Angeln, Boot, Ton, Oberfläche. Fische, Preise und Aufträge stehen in `data.js`.
+- `electron/` Desktop-Hülle mit Speicherdatei und vorbereiteter Steam-Anbindung.
+
+Dreieckszahlen: `docs/triangle-counts.json`. Schritte bis Steam: `docs/STEAM.md`.
