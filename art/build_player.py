@@ -33,19 +33,32 @@ def hair_w(x,sx,sy):
     a=ss(-70,-124,x)*.55 if x<-70 else 0; k='hair2' if sy>200 else 'hair1'; return {'head':1-a,k:a}
 def neck_w(x,sx,sy): h=ss(352,300,sy) if sy<352 else 0; return {'head':h,'neck':1-h} if sy<344 else torso_w(x,sx,sy)
 W=dict(cap=torso_w,top=torso_w,skin2=torso_w,denim=leg_w,lining=leg_w,hem=leg_w,leg=leg_w,shoe=leg_w,sole=leg_w,neck=neck_w,hair=hair_w)
-SM=dict(cap=.5,skin=.93,ear=.85,cup=.7,neck=.95,top=.72,skin2=.85,arm=.88,hand=.8,denim=.72,hem=.2,lining=.5,leg=.62,shoe=.45,sole=0,hair=0,band=.25)
+SM=dict(cap=.5,skin=.93,ear=.6,cup=.3,neck=.95,top=.72,skin2=.85,arm=.88,hand=.8,denim=.72,hem=0,lining=.5,leg=.62,shoe=.2,sole=0,hair=0,band=.1)
 def mesh():
-    P=girl_body.build(girl_head.build()); T=list(P.tag)
+    P=girl_body.build(girl_head.build()); T=list(P.tag); L=list(P.pl); nk=0; ring=12
+    for i,t in enumerate(T):   # neck: broad front and back, narrow sides
+        if t=='neck' and nk<ring*4: k=nk//2%ring; L[i]='mid neck True' if k in (0,1,10,11) else 'mid neck False' if 4<=k<=7 else 'neck L' if k in (2,3) else 'R neck L'; nk+=1
     for i,(f,t) in enumerate(zip(P.f,P.tag)):
         if t=='skin' and i>=N_HEAD(P): T[i]='skin2'
     # one skin from neck to fingers: corners that touch are shared
     weld={}; mp=list(range(len(P.v))); soft={'neck','skin2','top','arm','hand'}; used={k for f,t in zip(P.f,T) if t in soft for k in f}
     for k in used: mp[k]=weld.setdefault(tuple(round(c,1) for c in P.v[k]),k)
-    F=[]; TT=[]
-    for f,t in zip(P.f,T):
+    F=[]; TT=[]; LL=[]
+    for f,t,l in zip(P.f,T,L):
         g=tuple(mp[k] for k in f)
-        if len(set(g))==3: F.append(g); TT.append(t)
-    return P.v,F,TT
+        if len(set(g))==3: F.append(g); TT.append(t); LL.append(l)
+    return P.v,F,TT,LL
+def planes(V_,F,L):
+    """one common normal for all triangles of a drawn plane: flat inside, a hard edge to the next"""
+    s={}; o={}
+    for i,l in enumerate(L):
+        if l:
+            a,b,c=(np.array(pos(V_[k])) for k in F[i]); o[i]=np.cross(b-a,c-a)
+            for g in ([(l,k) for k in F[i]] if l[0]=='~' else [l]): s[g]=s.get(g,0)+o[i]   # '~': rounded inside, but still a hard edge around it
+    # the narrow strip behind the jaw is lit like the jaw itself
+    for i,l in enumerate(L):
+        if l=='~wall': g='jaw' if V_[F[i][0]][0]+V_[F[i][1]][0]+V_[F[i][2]][0]>0 else 'R jaw'; L[i]=g
+    u=lambda g:s[g]/np.linalg.norm(s[g]); return {i:[u((L[i],k)) for k in F[i]] if L[i][0]=='~' else [u(L[i])]*3 for i in o}
 def N_HEAD(P):
     if not hasattr(P,'nh'): P.nh=len(girl_head.build().f)
     return P.nh
@@ -63,15 +76,15 @@ def smart_uv(V_,F,idx,size,margin=4):
         o.append(r)
     bpy.data.objects.remove(ob); return o
 def build():
-    reset(); d=f'{BC.TMP}/player'; os.makedirs(d,exist_ok=True); V_,F,T=mesh(); A=np.array(V_,float); FS=2048; BS=2048
+    reset(); d=f'{BC.TMP}/player'; os.makedirs(d,exist_ok=True); V_,F,T,L=mesh(); NP=planes(V_,F,L); tone=lambda i:1 if L[i] is None or T[i] in ('sole','shoe') or L[i][0]=='~' else 1+(.10*NP[i][0][2]-.11*abs(NP[i][0][0]))*(.35 if 'digit' in L[i] else 1); A=np.array(V_,float); FS=2048; BS=2048
     ff=[i for i,t in enumerate(T) if t=='skin']; bb=[i for i,t in enumerate(T) if t not in('skin','hair')]; UV=[None]*len(F)
     fu=np.array([[face_uv(V_[k]) for k in F[i]] for i in ff]); under=lambda i:np.mean([V_[k][1] for k in F[i]])>236 and np.mean([V_[k][2] for k in F[i]])>309
     for j,i in enumerate(ff):
         if under(i): fu[j]=[(1024+V_[k][0]*4,1500+V_[k][1]*1.5) if 0 else (300+V_[k][0]*4,1990-(V_[k][1]-190)*1.0) for k in F[i]]
     fp=np.array([[A[k] for k in F[i]] for i in ff])
     for mode,out in (('open',d+'/face.png'),('blink',f'{R}/public/assets/player_blink.jpg'),('happy',f'{R}/public/assets/player_happy.jpg')):
-        Q={s:PT.features(mode,s) for s in (1,-1)}; im=PT.raster(FS,ff,fu,fp,lambda i,P:PT.face(P,Q),PT.SKIN); im.save(out,**({'quality':92} if out.endswith('jpg') else {}))
-    su=smart_uv(V_,F,bb,BS); bu=np.array([[(a*BS,(1-b)*BS) for a,b in u] for u in su]); PT.raster(BS,bb,bu,np.array([[A[k] for k in F[i]] for i in bb]),lambda i,P:PT.FN[T[bb[i]]](P),PT.SKIN).save(d+'/body.png')
+        Q={s:PT.features(mode,s) for s in (1,-1)}; im=PT.raster(FS,ff,fu,fp,lambda i,P:PT.face(P,Q)*tone(ff[i]),PT.SKIN); im.save(out,**({'quality':92} if out.endswith('jpg') else {}))
+    su=smart_uv(V_,F,bb,BS); bu=np.array([[(a*BS,(1-b)*BS) for a,b in u] for u in su]); PT.raster(BS,bb,bu,np.array([[A[k] for k in F[i]] for i in bb]),lambda i,P:PT.FN[T[bb[i]]](P)*tone(bb[i]),PT.SKIN).save(d+'/body.png')
     for j,i in enumerate(ff): UV[i]=[(a/FS,1-b/FS) for a,b in fu[j]]
     for j,i in enumerate(bb): UV[i]=su[j]
     from PIL import Image; Image.new('RGB',(8,8),tuple(int(c) for c in PT.HAIR)).save(d+'/hair.png')
@@ -83,6 +96,7 @@ def build():
         x,sx,sy=V_[k]; t=tagv[k]; w=(arm_w(x,sx,sy,t) if t in('arm','hand') else W[t](x,sx,sy) if t in W else {'head':1}); w={a:b for a,b in w.items() if b>.004}; n=sum(w.values()); ws.append({a:b/n for a,b in w.items()})
     m.add([pos(V_[k]) for k in keep],[tuple(ix[k] for k in f) for f in F],'body',[(0,0)]*0 or [UV[i] or [(.5,.5)]*3 for i in range(len(F))],sm=lambda i:SM[T[i]],w=ws)
     m.mat=['face' if t=='skin' else 'hair' if t=='hair' else 'body' for t in T]
+    m.nrm={i:[V(q) for q in n] for i,n in NP.items() if T[i] not in ('shoe',)}
     a=ao(m,.16,32,.55,floor=0,tint=(.56,.46,.56))
     ob=to_object(m,'player',images(['body','face','hair'],d),a); BC.HERO[0]=1; hz=BC.HDZ; BC.HDZ=0; BC.rig('player',ob); BC.HDZ=hz
     me=ob.data; me.calc_loop_triangles(); n=len(me.loop_triangles); export(f'{R}/public/assets/player.glb',f'{R}/art/blend/player.blend')

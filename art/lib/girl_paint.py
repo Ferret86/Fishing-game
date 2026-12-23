@@ -77,9 +77,17 @@ def inside(px,py,poly):
     for (a,b),(c,e) in zip(poly,poly[1:]+poly[:1]):
         if e!=b: w^=((b>py)!=(e>py))&(px<(c-a)*(py-b)/(e-b)+a)
     return ss(-E_,E_,np.where(w,d,-d))
+# the drawn planes of the face, traced on a five times enlarged cut-out of the front drawing: corners, brightness
+PLANES=[
+ ([(1005,672),(790,700),(872,775),(905,860),(935,858)],.955),                                    # lower cheek
+ ([(712,560),(716,702),(768,706),(742,610)],.90),                                                # side of the nose
+ ([(660,555),(712,560),(716,702),(560,702),(620,560)],1.07),                                     # ridge of the nose
+ ([(700,440),(750,432),(925,380),(1015,405),(1015,480),(900,452),(800,480),(778,575),(742,610),(712,560)],.90),   # eye socket
+]
 def face(P,F):
     x=np.abs(P[:,0]); y,z=P[:,1]-252,1100-P[:,2]; c,s=math.cos(CAM['yaw']),math.sin(CAM['yaw']); d=-y*c+x*s; u=CAM['u0']+CAM['s']*(x*c+y*s); v=CAM['v0']-CAM['s']*(z*math.cos(CAM['pitch'])+d*math.sin(CAM['pitch']))+.043*x
     col=np.repeat(SKIN[None],len(P),0)
+    for q,f in PLANES: col*=1+(f-1)*inside(u,v,[(330+a/5,60+b/5) for a,b in q])[:,None]*(P[:,1]<276)[:,None]
     for sd in (1,-1):
         m=(P[:,0]>=0) if sd>0 else (P[:,0]<0); q=look(F[sd],u[m],v[m]); a=q[:,3:]/255*(P[m,1]<276)[:,None]; col[m]=col[m]*(1-a)+q[:,:3]*a
     # sideburn, traced on the side drawing
@@ -107,6 +115,7 @@ def CV(o):
 def denim(P):
     x,ax,sx,sy=P[:,0],np.abs(P[:,0]),P[:,1],P[:,2]; top=np.interp(sx,[181,256,304],[633.5,622,621]); t=sy-top; fr=sx<256; c=np.repeat(DENIM[None],len(P),0)
     c=over(c,(190,196,200),.55*ss(700,770,sy)*np.where(fr,1-ss(60,110,np.abs(ax-62)),.45)); c=over(c,DENIM*.86,.5*(1-ss(16,30,t)))
+    c=over(c,DENIM*.89,.8*np.where(fr,inside(ax,sy,[(-3,738),(12,736),(46,717),(27,744),(9,760),(5,775),(-3,775)]),inside(ax,sy,[(-3,752),(10,752),(52,744),(26,764),(5,790),(-3,790)])*.6))   # folds at the crotch
     c=over(c,(178,189,200),.35*np.where(fr,np.exp(-((ax-55)/22)**2-((sy-715)/16)**2),np.exp(-((ax-58)/26)**2-((sy-700)/24)**2)))
     c=stroke(c,LINE*.98,np.where(fr,seg(x,sy,[(0,630),(0,748)]),seg(x,sy,[(0,645),(0,765)])),2.3)
     c=stroke(c,LINE,np.where(fr,seg(x,sy,[(21,652),(21,700),(18,715),(11,725),(1,729)]),99),2)

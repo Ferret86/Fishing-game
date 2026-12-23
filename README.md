@@ -44,6 +44,6 @@ Auf Touchgeräten erscheinen eigene Knöpfe.
 Dreieckszahlen: `docs/triangle-counts.json`. Schritte bis Steam: `docs/STEAM.md`.
 
 ### The player
-`python art/build_player.py` builds her from scratch: one closed model with its own paint, the same from every direction. `art/lib/girl_head.py` and `art/lib/girl_body.py` hold the shape in the pixels of the concept sheets (`art/reference/player.png`, `player_side_back.png`): the front drawing decides widths and heights, the side drawing depth and profile. `art/lib/girl_paint.py` paints every texel from its place on the body; nothing is projected from the drawings and no light is baked in. The script also writes the faces for blinking and smiling.
+`python art/build_player.py` builds her from scratch: one closed model with its own paint, the same from every direction. `art/lib/girl_head.py` and `art/lib/girl_body.py` hold the shape in the pixels of the concept sheets (`art/reference/player.png`, `player_side_back.png`): the front drawing decides widths and heights, the side drawing depth and profile. `art/lib/girl_paint.py` paints every texel from its place on the body; nothing is projected from the drawings. The surface is split into broad flat planes with hard edges between them, placed where the drawings have them, and each plane gets a slightly lighter or darker tone by the way it faces. The script also writes the faces for blinking and smiling.
 
 `/headview.html?a=0,45,90` (dev server; also `&full`, `&e=<camera height>`, `&d=<distance>`) shows her from any angle.

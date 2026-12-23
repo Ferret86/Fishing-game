@@ -42,6 +42,7 @@ LOW=[  # below the nose: mouth and chin
  [(0,190,327),(9,191.5,327),(16,197,326),(25.5,209,321.5),(31,219,323.7)],
  [(0,196,335.5),(9,198,335),(15,203,333.5),(22.3,211,328.5)],
 ]
+EDGE=[3,3,3,3,4,4,5,5,5, 5,4,4,4,4,3,3]   # in each row the corner on the edge between the front and the side of the face
 UNDER=[(0,262,322),(18,262,320),(27,262,314),(27,264,303)]
 KEEP={(30,204.5,294),(30.5,205.5,295),(30,206,298),(22.3,211,328.5),(31,219,323.7)}
 def fair(vs,tris,free,steps=8):
@@ -62,24 +63,31 @@ def face(P):
         if k not in idx: idx[k]=len(vs); vs.append(p)
         return idx[k]
     tris=[]; allrows=ROWS+LOW; R=[[vid(p) for p in r] for r in allrows]
-    for a,b in zip(R,R[1:]): tris+=strip(a,b,vs)
+    pl=[]; add=lambda t,n:(tris.extend(t),pl.extend([n]*len(t)))
+    for r,(a,b) in enumerate(zip(R,R[1:])): 
+        i,j=EDGE[r],EDGE[r+1]; add(strip(a[:i+1],b[:j+1],vs),'~front'); q=strip(a[i:],b[j:],vs); c=len(q) if r<5 else 1 if r==5 else 0; add(q[:c],'temple'); add(q[c:],'jaw')
     # jaw line: ends of the shrinking rows, then the floor of the jaw
     ends=[r[-1] for r in R[len(ROWS)+1:]]
     U=[vid(p) for p in UNDER]; rim=R[-1]+ends[::-1][1:]; dup=[]
     for k in rim: vs.append(tuple(vs[k])); dup.append(len(vs)-1)   # a crisp edge along the jaw
-    tris+=strip(dup,U,vs)
+    add(strip(dup,U,vs),'under')
     # back wall behind the ear down to the neck
-    wall=[r[-1] for r in R[:len(ROWS)+2]]; back=[vid((q[0]*.8,max(q[1],292)+4,q[2]-2) if q[2]<289 else (q[0]*.55,276,q[2]-14)) for q in (vs[k] for k in wall)]; tris+=strip(wall,back,vs)
-    fair(vs,tris,[k for k,p in enumerate(vs) if p[0]>=30 and p[1]>203 and p[2]>262 and k not in set(ends+dup+U+back+[r[-1] for r in R]) and p not in KEEP])
+    wall=[r[-1] for r in R[:len(ROWS)+2]]; back=[vid((q[0]*.8,max(q[1],292)+4,q[2]-2) if q[2]<289 else (q[0]*.55,276,q[2]-14)) for q in (vs[k] for k in wall)]; add(strip(wall,back,vs),'~wall')
+    # one straight edge from the cheek bone to the chin
+    edge=[R[r][EDGE[r]] for r in range(6,15)]
+    for k,sy in zip(edge,(282,288,293.5,293.5,299,304,310,317,321.5)): vs[k]=(54.5-.69*(sy-282),226-.32*(sy-282),sy)
+    fair(vs,tris,[k for k,p in enumerate(vs) if k not in edge and p[0]>=30 and p[1]>203 and p[2]>262 and k not in set(ends+dup+U+back+[r[-1] for r in R]) and p not in KEEP])
     N=len(vs); mir=[]
     for k,p in enumerate(vs): mir.append(k if p[0]==0 else N+sum(1 for q in vs[:k] if q[0]!=0))
     full=vs+[(-p[0],p[1],p[2]) for p in vs if p[0]!=0]; T=[]
-    for t in tris:
+    P.pl=[]
+    for t,q in zip(tris,pl):
         n=nrm(*(full[k] for k in t)); c=np.mean([full[k] for k in t],0)
         out=np.array([c[0],(c[1]-250),-(c[2]-262)])
         if t[0] in U or t[1] in U or t[2] in U: out=np.array([c[0]*.2,-.3,-1])
-        t=t if n@out>0 else t[::-1]; T.append(t); T.append(tuple(mir[k] for k in t[::-1]))
-    T=[t for t in T if len(set(t))==3]; P.add(full,T,'skin')
+        t=t if n@out>0 else t[::-1]; 
+        if len(set(t))==3: T+=[t,tuple(mir[k] for k in t[::-1])]; P.pl+=[q,q if q[0]=='~' else 'R '+q]
+    P.add(full,T,'skin')
 # ---- closed facet bodies
 def hull(P,pts,tag):
     p=np.array(pts,float); q=p*[1,1,-1]; h=ConvexHull(q); used=sorted({k for s in h.simplices for k in s}); m={k:i for i,k in enumerate(used)}; c=q[used].mean(0); T=[]

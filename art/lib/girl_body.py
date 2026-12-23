@@ -47,33 +47,41 @@ SHORT=[
 CROTCH=[(0,301,746),(0,250,762),(0,204,746)]
 S4=[(5,187,748),(20,180,750),(52,180.5,750),(94,192,751),(121,221,752),(127,260,752),(121,300,752),(96,323,753),(55,332,752),(20,324,752),(5,310,750),(3.5,292,762),(3,250,772),(3.5,212,762)]
 S5=[(9,186,790),(22,178.5,789),(54,177,786),(97,189,778),(126,219,771),(132.5,260,767),(126,301,771),(100,322,779),(57,325,788),(22,317,793),(9,306,794),(5,290,795),(4.5,250,796),(5,210,794)]
-LEG=[(745,122,6,184,322),(795,127,8,183.5,314),(845,128,16,187.5,308),(885,122,25,196,301),(925,116,37,206,294),(953,112.5,45,212.5,289),(975,114,47,215,291),(996,116,48,216,297),(1012,120.5,51.5,223,304),(1030,127,51,231,312),(1077,139,46,231,325),(1088,138.5,46.5,231.5,324),(1120,134,56,236,318),(1155,130,65,241,310),(1185,127,72,245,304),(1215,125,77,248,301),(1262,123.5,82,250,298)]
+LEG=[(745,122,6,184,322),(795,127,8,183.5,314),(845,128,16,187.5,308),(885,122,25,196,301),(925,116,37,206,294),(953,112.5,45,214.5,289),(975,114,47,213,291),(996,116,48,212.5,297),(1012,120.5,51.5,223,304),(1030,127,51,231,312),(1077,139,46,231,325),(1088,138.5,46.5,231.5,324),(1120,134,56,236,318),(1155,130,65,241,310),(1185,127,72,245,304),(1215,125,77,248,301),(1262,123.5,82,250,298)]
 #      outer(x,sy)  inner(x,sy)  front back
 ARM=[((108,385.5),(83,477),229,317),((135,426),(84,483),233,319),((137,472),(86.5,489),246,311.5),((151,517),(106,533),248,307),((165,562),(125,578),257,305),((192,599),(131.5,624),253,314),((206,652),(163,672),255.5,303),((222,718),(194.5,731),257,291)]
+def octa(k,e=2.3):
+    """eight corners with broad faces to the front, the back and the sides, as on the drawn legs"""
+    a=math.radians((30,60,120,150,210,240,300,330)[k]); c,s=math.cos(a),math.sin(a); m=math.cos(math.radians(30)); return c/m*(1 if abs(c)>.6 else 1.0),s/m
 def oval(n,k,e=2.35):
     a=2*pi*(k+.5)/n; c,s=math.cos(a),math.sin(a); r=(abs(c)**e+abs(s)**e)**(-1/e); return c*r*1.02,s*r*1.02
 class Half:
     """collects half a body and mirrors it"""
-    def __init__(s): s.v=[]; s.f=[]; s.tag=[]; s.ix={}
+    def __init__(s): s.v=[]; s.f=[]; s.tag=[]; s.ix={}; s.pl=[]; s.n=0   # pl: the drawn plane each triangle belongs to
     def pt(s,p):
         k=tuple(round(float(c),2) for c in p)
         if k not in s.ix: s.ix[k]=len(s.v); s.v.append(tuple(map(float,p)))
         return s.ix[k]
     def new(s,p): s.v.append(tuple(map(float,p))); return len(s.v)-1
-    def tris(s,T,tag,ref):
-        for t in T:
+    def tris(s,T,tag,ref,pl=None):
+        """pl: name of the plane, one for all or one per triangle; names that start with 'mid' run on across the middle"""
+        s.n+=1; T=list(zip(T,pl if isinstance(pl,list) else [pl or f'#{s.n}.{i}' for i in range(len(T))] if not pl else [pl]*len(T)))
+        for t,q in T:
             if len(set(t))<3: continue
             n=nrm(*(s.v[k] for k in t)); 
             if np.linalg.norm(n)<1e-6: continue
-            c=np.mean([s.v[k] for k in t],0); r=ref(c) if callable(ref) else np.array(ref); s.f.append(t if n@((c-r)*[1,1,-1])>0 else t[::-1]); s.tag.append(tag)
-    def rings(s,R,tag,ref=None,closed=True):
-        for a,b in zip(R,R[1:]):
-            c=np.mean([s.v[k] for k in list(a)+list(b)],0); T=[]; n=len(a)
+            c=np.mean([s.v[k] for k in t],0); r=ref(c) if callable(ref) else np.array(ref); s.f.append(t if n@((c-r)*[1,1,-1])>0 else t[::-1]); s.tag.append(tag); s.pl.append(q)
+    def rings(s,R,tag,ref=None,closed=True,pl=None):
+        """pl(band,column) names the plane of a quad, otherwise every quad is its own plane"""
+        s.n+=1
+        for r,(a,b) in enumerate(zip(R,R[1:])):
+            c=np.mean([s.v[k] for k in list(a)+list(b)],0); T=[]; N=[]; n=len(a)
             if len(a)==len(b):
                 for i in range(n if closed else n-1):
-                    j=(i+1)%n; q=(a[i],a[j],b[j],b[i]); d=lambda x,y:np.linalg.norm(np.subtract(s.v[q[x]],s.v[q[y]])); T+=[(q[0],q[1],q[2]),(q[0],q[2],q[3])] if d(0,2)<=d(1,3) else [(q[0],q[1],q[3]),(q[1],q[2],q[3])]
+                    j=(i+1)%n; q=(a[i],a[j],b[j],b[i]); d=lambda x,y:np.linalg.norm(np.subtract(s.v[q[x]],s.v[q[y]])); T+=[(q[0],q[1],q[2]),(q[0],q[2],q[3])] if d(0,2)<=d(1,3) else [(q[0],q[1],q[3]),(q[1],q[2],q[3])]; N+=[pl(r,i) if pl else f'#{s.n}.{r}.{i}']*2
             else: T=strip(list(a)+([a[0]] if closed else []),list(b)+([b[0]] if closed else []),s.v)
-            s.tris(T,tag,ref or c)
+            if not N and pl: N=[pl(r,t) for t in T]
+            s.tris(T,tag,ref or c,N or None)
     def cap(s,ring,tag,d):
         p=np.mean([s.v[k] for k in ring],0); c=s.new(p); s.tris([(ring[i],ring[(i+1)%len(ring)],c) for i in range(len(ring))],tag,p-np.array(d))
 def torso(h):
@@ -81,7 +89,11 @@ def torso(h):
     # armhole corners belong to front rows 2..7 / back rows 2..7
     for i in range(len(F)-1):
         t='skin' if i<1 or i>=11 else 'top'
-        for R in (F,B): h.rings([R[i],R[i+1]],t,(lambda c:np.array([0,262,c[2]-(40 if 10<i<12 else 0)])) if i!=11 else (lambda c:np.array([c[0],c[1],c[2]-5])),closed=False)
+        for R in (F,B):
+            fr=R is F; band=(1,1,1,1,1,2,2,3,3,4,4,5,6,6,6)[i] if fr else (1,1,2,2,2,2,2,3,3,4,4,5,6,6,6)[i]; mx=48.5 if fr else 42.5
+            name=lambda r,q,fr=fr,band=band,mx=mx:(lambda x:('mid' if max(x)<=mx else 'side')+f' torso {fr} {band}')([h.v[k][0] for k in q] if isinstance(q,tuple) else [h.v[k][0] for k in (R[i][q],R[i][q+1])])
+            if i==0: name=lambda r,q,fr=fr:'neck L' if isinstance(q,tuple) and min(h.v[k][0] for k in q)>24 or not isinstance(q,tuple) and min(h.v[k][0] for k in (R[0][q],R[0][q+1],R[1][q],R[1][q+1]))>24 else f'mid neck {fr}'
+            h.rings([R[i],R[i+1]],t,(lambda c:np.array([0,262,c[2]-(40 if 10<i<12 else 0)])) if i!=11 else (lambda c:np.array([c[0],c[1],c[2]-5])),closed=False,pl=name)
 def arm(h):
     n=8; hole=[h.pt(p) for p in H]; R=[]
     for (ox,oz),(ix,iz),f,b in ARM:
@@ -90,8 +102,8 @@ def arm(h):
             u,w=oval(n,k); p=c+a*u; r.append(h.pt((p[0],(f+b)/2-(b-f)/2*w,p[1])))
         R.append(r)
     # hole order: top, front-top, front, front-low, bottom, back-low, back, back-top -> rotate to match
-    h.rings([hole[:1]+hole[1:],[R[0][k] for k in (0,1,2,3,4,5,6,7)]],'arm',lambda c:np.array([70,272,min(c[2]+30,440)]))
-    h.rings(R,'arm')
+    h.rings([hole[:1]+hole[1:],[R[0][k] for k in (0,1,2,3,4,5,6,7)]],'arm',lambda c:np.array([70,272,min(c[2]+30,440)]),pl=lambda r,k:'shoulder '+'tffubbbt'[k])
+    h.rings(R,'arm',pl=lambda r,k:f'arm {(0,1,2,2,3,4,4)[r]} {k}')
     # a wall inside the armhole, so a raised arm never opens a view through the body
     w=[h.new((x-1.2,y,z)) for x,y,z in H]; h.cap(w,'cap',(5,0,0)); return R
 def hand(h,wrist):
@@ -109,14 +121,14 @@ def hand(h,wrist):
             q=[]
             for (x,z),y in (((ox,oz),f),((ix,iz),f),((ix,iz),b),((ox,oz),b)): q.append(h.new((x,y,z)))
             R.append(q)
-        h.rings(R,tag); h.cap(R[-1],tag,(0,0,5)); h.cap(R[0],tag,(0,0,-5))
+        h.n+=1; h.rings(R,tag,pl=lambda r,k,n=h.n:f'digit {n} {k}'); h.cap(R[-1],tag,(0,0,5)); h.cap(R[0],tag,(0,0,-5))
     for f,b,l,o in ((245.5,257.5,1,0),(258.5,270.5,1.04,1),(271.5,283,1,.5),(284,294.5,.80,-1)):
-        m=(f+b)/2; z=lambda v:797+(v-797)*l; digit([((244+o*.5,784),(222,790),f,b),((238+o*.5,z(832)),(217,z(826)),f+.4,b-.4),((207,z(866)),(202,z(850)),f+1.6,b-1.6)])
+        m=(f+b)/2; z=lambda v:797+(v-797)*l; digit([((245.3+o*.3,785),(222,788),max(f-.9,247),min(b+.9,293)),((239+o*1.5,z(832)),(217,z(826)),f+.4,b-.4),((207,z(866)),(202,z(850)),f+1.6,b-1.6)])
     digit([((212,748),(196,752),248,266),((207,781),(187,778),240,257),((201,806),(186.5,806),234,248),((197,821),(187,822),231,242)])
 def shorts(h):
-    ax=lambda c:np.array([0,255,c[2]]); R=[[h.pt((p[0],p[1],p[2]+.001)) for p in r] for r in SHORT]; h.rings(R,'denim',ax,closed=False)
+    ax=lambda c:np.array([0,255,c[2]]); R=[[h.pt((p[0],p[1],p[2]+.001)) for p in r] for r in SHORT]; col=lambda k:'aabbccddee'[k] if k<10 else f'x{k}'; h.rings(R,'denim',ax,closed=False,pl=lambda r,k:('mid' if col(k) in 'ae' else 'side')+f' short {min(r,1)} {col(k)}')
     cr=[h.pt(p) for p in CROTCH]; r3=R[-1]+cr; r4=[h.pt(p) for p in S4]; r5=[h.pt((x,y,z-13)) for x,y,z in S5]; leg=lambda c:np.array([64,255,c[2]])
-    h.rings([r3,r4],'denim',lambda c:np.array([62,255,725])); h.rings([r4,r5],'denim',leg)
+    h.rings([r3,r4],'denim',lambda c:np.array([62,255,725]),pl=lambda r,k:('mid' if col(k) in 'ae' else 'side')+f' short 1 {col(k)}' if k<10 else f'crotch {k}'); h.rings([r4,r5],'denim',leg,pl=lambda r,k:('mid' if col(k) in 'ae' else 'side')+f' short 1 {col(k)}' if k<10 else f'crotch {k}')
     # frayed hem
     P=np.array([h.v[k] for k in r5]); top=[]; low=[]; ax_=np.array([66,252.]); rng=np.random.RandomState(5); c=0
     for a,b in zip(P,np.roll(P,-1,0)):
@@ -128,12 +140,12 @@ def shorts(h):
     # inside of the waistband
     w=[h.new((h.v[k][0],h.v[k][1],h.v[k][2])) for k in R[0]]; w2=[h.new((p[0]*.9,255+(p[1]-255)*.9,p[2]+10)) for p in SHORT[0]]; h.rings([w,w2],'lining',lambda c:np.array([c[0]*2,255+(c[1]-255)*2,c[2]+20]),closed=False)
 def leg(h):
-    n=10; R=[]
+    n=8; R=[]; cut=(953,996,1030,1088)
     for sy,o,i,f,b in LEG:
         r=[]
-        for k in range(n): u,w=(q*(.955 if sy<790 else .985 if sy<800 else 1) for q in oval(n,k,2.1 if sy<850 else 2.3)); r.append(h.pt(((o+i)/2+(o-i)/2*u,(f+b)/2-(b-f)/2*w,sy)))
+        for k in range(n): u,w=octa(k); up=sy<800; u,w=(u*(.90 if abs(u)>.7 else .74),w*(.89 if abs(w)>.7 else .74)) if up else (u*({1012:.86,1030:.60}.get(sy,1) if w>.7 else 1),w); r.append(h.pt(((o+i)/2+(o-i)/2*u,(f+b)/2-(b-f)/2*w,sy)))
         R.append(r)
-    h.rings(R,'leg')
+    h.rings(R,'leg',pl=lambda r,k:f'leg {sum(LEG[r][0]>=c for c in cut)} {k}')
 def shoe(h):
     n=14
     def ring(sy,o,i,f,b,e=2.6,toe=0):
@@ -148,4 +160,4 @@ def build(P):
     h=Half(); torso(h); R=arm(h); hand(h,R[-1]); shorts(h); leg(h); shoe(h)
     b=len(P.v); mid=[abs(p[0])<1e-9 for p in h.v]; ix={}; v=list(h.v)
     for k,p in enumerate(h.v): ix[k]=k if mid[k] else len(v); v+=[] if mid[k] else [(-p[0],p[1],p[2])]
-    P.v+=v; P.f+=[tuple(b+k for k in t) for t in h.f]+[tuple(b+ix[k] for k in t[::-1]) for t in h.f]; P.tag+=h.tag*2; return P
+    P.v+=v; P.f+=[tuple(b+k for k in t) for t in h.f]+[tuple(b+ix[k] for k in t[::-1]) for t in h.f]; P.tag+=h.tag*2; P.pl+=[None]*(len(P.f)-2*len(h.f)-len(P.pl))+h.pl+[q if q.startswith('mid') else 'R '+q for q in h.pl]; return P
