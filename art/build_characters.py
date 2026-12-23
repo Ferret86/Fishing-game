@@ -235,6 +235,7 @@ def body(cfg):
         M_=Mesh(random.Random(5))
         def sw_(p): t=sstep(-.075,-.125,p.y); return t
         def shoeuv(p,n,i):
+            if HERO[0] and n.y>.3: return uvr('shoeS',800+(p.x if abs(p.x)<.06 else 0)*1000,(.205-p.z)*3000)   # heel: plain canvas
             if abs(n.x)>.72: return uvr('shoeS',(p.y+.20)*3000,(.205-p.z)*3000)
             return uvr('shoeF',200+p.x*3000,(.112-(p.z*.8+p.y))*2700)
         out=[(0,-.200),(.031,-.193),(.051,-.163),(.057,-.115),(.052,-.06),(.045,-.01),(.045,.035),(.030,.066),(0,.074)]

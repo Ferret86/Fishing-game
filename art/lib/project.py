@@ -20,7 +20,13 @@ def sheets(src,dst,names=('body','bodyR','face')):
     """raw samples -> RGBA sheets stored next to the drawing"""
     for n in names:
         rgb=np.asarray(Image.open(f'{src}/{n}_rgb.png').convert('RGB'),np.float32); w=np.asarray(Image.open(f'{src}/{n}_w.png').convert('L'),np.float32)
-        if n=='body': t=rgb[:800,:760]; w=w.copy(); w[:800,:760][(t.max(-1)-t.min(-1)<34)]=0; rgb=rgb*(w>0)[...,None]   # outline pixels already mixed with the backdrop
+        if n=='body': t=rgb[:240,:760]; w=w.copy(); w[:240,:760][~((t[...,0]>t[...,2]*1.9)|(t[...,2]>t[...,0]*1.3))]=0; rgb=rgb*(w>0)[...,None]   # outline pixels already mixed with the backdrop
+        if n!='face':   # on arms, legs, hands and ear only clean skin colour counts
+            w=w.copy(); dx=768 if n=='bodyR' else 0
+            for x,y,w_,h in ((1520,0,528,1280),)+(((512,1664,256,256),) if n=='body' else ()):
+                s=np.s_[y:y+h,x-dx:x-dx+w_]; w[s]*=(rgb[s][...,0]>rgb[s][...,2]*2.0)
+            s=np.s_[1280:2048,768-dx:2048-dx]; w[s]*=(rgb[s][...,0]>rgb[s][...,2]*1.22)
+            rgb=rgb*(w>0)[...,None]
         hit=(w>0).astype(np.float32); cov=blur(hit,3)>.045; cov=blur(cov.astype(np.float32),2)>.55; full=fill(rgb,w,(1,2,4,8,16))
         # the paint runs on a little past the drawn edge, so no line of the older paint shows along the outline
         a=np.clip((blur(cov.astype(np.float32),13)-.06)*2.6,0,1); a=a*a*(3-2*a)
@@ -35,6 +41,9 @@ def sheets(src,dst,names=('body','bodyR','face')):
                 for x in range(0,full.shape[1],64):
                     s=np.s_[y:y+64,x:x+64]; big=np.s_[max(0,y-128):y+192,max(0,x-64):x+128]; ok=(w[big]>40)
                     if ok.sum()>200: cap=np.percentile(lum[big][ok],97)*1.03; full[s]*=np.minimum(1,cap/np.maximum(lum[s],1))[...,None]
+        if n!='face':   # the light of the drawing must not glow when she turns: tame the brightest limb paint
+            for x,y,w_,h in ((1520,0,264,1000),(1784,0,264,1280),(1520,1000,264,280)):
+                s=np.s_[y:y+h,x-dx:x-dx+w_]; l=full[s].max(-1); m=np.median(l[a[s]>.9])*1.08; full[s]*=np.where(l>m,(m+(l-m)*.45)/np.maximum(l,1),1)[...,None]
         Image.fromarray(np.dstack([full,a*255]).clip(0,255).astype(np.uint8)).save(f'{dst}/{n}_paint.png',optimize=True)
 def load(p): 
     a=np.asarray(Image.open(p),np.float32); return a[...,:3],a[...,3]/255
@@ -50,7 +59,10 @@ def merge(base,paint,groups):
             P=np.concatenate(P); Q=np.concatenate(Q)
             if len(P)<3000: continue
             k=np.clip(np.median(P,0)/np.median(Q,0),.6,1.5)
-            for x,y,w,h in g: s=np.s_[y:y+h,x:x+w]; b[s]=np.where((warm(b[s])==want)[...,None],b[s]*k*(.9 if h in (1000,280) else 1),b[s])
+            if g[0][1]>=1280 and len(g)>1: k=np.clip(k,.85,1.02)   # shoes
+            for x,y,w,h in g: s=np.s_[y:y+h,x:x+w]; b[s]=np.where((warm(b[s])==want)[...,None],b[s]*k*(.85 if h in (1000,280) else 1),b[s])
+    if len(groups)>4 and b.shape[1]==2048:
+        for s in (np.s_[190:440,0:130],np.s_[190:440,630:760]): b[s]=np.where(warm(b[s])[...,None],b[s]*.74,b[s])   # armpits stay in shade
     b=b.clip(0,255)
     Image.fromarray((b*(1-a[...,None])+rgb*a[...,None]).clip(0,255).astype(np.uint8)).save(base)
 def expression(opened,paint_open,paint_mode,out):
