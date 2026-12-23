@@ -6,7 +6,7 @@ const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true
 const sc = new THREE.Scene(), BG = new THREE.Color('#55657c'); sc.background = BG;
 const sun = new THREE.DirectionalLight('#fff0dc', 1.75); sun.castShadow = q.has('shadow'); sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 14; sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: .1, far: 14 });
 sun.position.set(-2.2, 6.4, 4.2); sun.target.position.set(0, .9, 0); sc.add(sun, sun.target, new THREE.HemisphereLight('#dfe4f2', '#8d8078', 1.85));
-const g = (await new GLTFLoader().loadAsync('/assets/player.glb?' + Date.now())).scene; PaintedMaterial.adopt(g); const meshes = []; g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) meshes.push(o); }); sc.add(g); g.updateMatrixWorld(true);
+const g = (await new GLTFLoader().loadAsync('/assets/player.glb?' + Date.now())).scene; PaintedMaterial.adopt(g); const meshes = []; g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) meshes.push(o); }); sc.add(g); g.updateMatrixWorld(true); const turnHead = q.has('noside') ? () => 0 : PaintedMaterial.turnable(g, await new THREE.TextureLoader().loadAsync('/assets/player_side.jpg?' + Date.now()));
 const B = (n) => g.getObjectByName(n), bones = []; g.traverse((o) => { if (o.isBone) bones.push([o, o.position.clone(), o.quaternion.clone()]); }); const REST = B('head').getWorldQuaternion(new Q4()), X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
 const cam = new THREE.PerspectiveCamera(22, 1024 / 1536, .1, 50), D = 768 * .00118 / Math.tan(11 * D2); cam.position.set(0, .87, D); cam.lookAt(0, .845, 0); cam.updateMatrixWorld();
 // ?view=side / ?view=back: the second sheet (her left side and her back, drawn without perspective)
@@ -22,7 +22,7 @@ export function pose(p) {
   for (const n of ORDER) { const v = (k) => p[n + '.' + k] || 0; if (v('x') || v('z')) move(n, new V3(v('x'), v('z'), 0)); if (v('rx')) turn(n, X, v('rx')); if (v('ry')) turn(n, Y, v('ry')); if (v('rz')) turn(n, Z, v('rz')); }
   const hd = B('head'), P = hd.parent.getWorldQuaternion(new Q4()); hd.quaternion.copy(P.invert().multiply(new Q4().setFromAxisAngle(Y, HEAD * D2)).multiply(REST)); if (!VIEW) hd.position.copy(hd.parent.worldToLocal(new V3(-.0229 + .006 * Math.sin(18 * D2), 1.455, -.006))); g.updateMatrixWorld(true);
 }
-if (VIEW) pose(STANCES[VIEW]); else if (!q.has('rest')) pose(STANCE); r.render(sc, CAM);
+if (VIEW && !q.has('noside')) pose({}); else if (VIEW) pose(STANCES[VIEW]); else if (!q.has('rest')) pose(STANCE); turnHead(CAM); r.render(sc, CAM);
 const img = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = u; });
 const pixels = (i, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
 const lin = (v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), srgb = (v) => (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055);
@@ -54,7 +54,7 @@ window.project = async (url, K = 5) => {
       else if (id !== 1) { if (u < 1520 && v < 800) { if (![1, 2, 3].includes(k) || (k === 3 && px < 296 * K)) continue; } else if (u >= 1520 && v < 1280) { if (k !== 1) continue; } else if (v >= 800 && v < 1280) { if (k === 1 || k === 4) continue; } else if (u >= 768 && v >= 1280) { if (![4, 6, 1].includes(k)) continue; } else if (u >= 512 && v >= 1664 && v < 1920) { if (k !== 1) continue; } else continue; }
       else if (px < 158 * K && k === 3 && bk !== 3) { const X0 = (tx * 1024 + x) / K; if (px < 118 * K || X0 < 412 || (X0 > 452 && X0 < 478) || X0 > 536) continue; }
       if (!VIEW && id === 1 && k === 3) { const X0 = (tx * 1024 + x) / K; if (X0 < 411 || (px > 181 * K && (X0 < 425 || X0 > 508)) || (X0 > 508 && px > 150 * K)) continue; }
-      const w = Math.max(0, F[j + 2] * 2 - 1 - (VIEW ? .42 : .2)) ** 1.5; if (w <= 0 || L[j] < .16) continue; const s = sum[id]; for (let c = 0; c < 3; c++) s[t + c] += w * lin(R[i + c] / 255) / Math.max(.02, L[j + c]); s[t + 3] += w; used++; }
+      const w = Math.max(0, F[j + 2] * 2 - 1 - (VIEW ? .42 : id === 1 ? .36 : .2)) ** 1.5; if (w <= 0 || L[j] < .16) continue; const s = sum[id]; for (let c = 0; c < 3; c++) s[t + c] += w * lin(R[i + c] / 255) / Math.max(.02, L[j + c]); s[t + 3] += w; used++; }
   }
   CAM.clearViewOffset(); sc.background = BG; r.setRenderTarget(null); r.render(sc, CAM);
   const out = {}; NAMES.forEach((n, id) => { for (const part of ['rgb', 'w']) { const c = document.createElement('canvas'); c.width = NW[id]; c.height = N; const x = c.getContext('2d'), D_ = x.createImageData(NW[id], N), s = sum[id]; for (let i = 0; i < NW[id] * N; i++) { const w = s[i * 4 + 3]; for (let k = 0; k < 3; k++) D_.data[i * 4 + k] = part === 'w' ? Math.min(255, w * 20) : w > 0 ? Math.max(0, Math.min(255, 255 * srgb(s[i * 4 + k] / w))) : 0; D_.data[i * 4 + 3] = 255; } x.putImageData(D_, 0, 0); out[n + '_' + part] = c.toDataURL('image/png').split(',')[1]; } }); out.used = used; return out;

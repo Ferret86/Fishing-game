@@ -631,23 +631,30 @@ def split_right(m,d):
     for i,f in enumerate(m.f):
         u=[(a*A,(1-b)*A) for a,b in m.uv[i]]
         if m.mat[i]=='body' and sum(m.v[k].x for k in f)<0 and all(x>=1518 or (y>=1280 and x>=768) for x,y in u): m.mat[i]='bodyR'; m.uv[i]=[((x-768)/1280,1-y/A) for x,y in u]
+def side_shape(ob,views):
+    """places in the side and back view (glTF axes) for every corner, read by the vertex shader"""
+    for k,q in views.items(): a=ob.data.attributes.new('_'+k,'FLOAT_VECTOR','CORNER'); a.data.foreach_set('vector',q)
 def build(name):
     cfg=CFG[name]; HERO[0]=cfg.get('heroine',0); reset(); d=f'{TMP}/{name}'; os.makedirs(d,exist_ok=True)
     body_tex(cfg,d+'/body.png'); face_tex(cfg,d+'/face.png')
     m=body(cfg); h=head(cfg); m.merge(h); cfg['hairfn'](m); dz=HDZ if HERO[0] else 0
     names=['body','face']; ref=f'{R}/art/reference/%s_paint.png'
     if HERO[0]:
-        split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
+        views=heroine.PS.shape(m,HDZ,RG); split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
         heroine.hair_sheet(f'{R}/art/reference/player.png',f'{R}/art/reference/player_side_back.png',d+'/hair.png')
         for n in names:
             if os.path.exists(ref%n) and not os.environ.get('NO_REF'): project.merge(f'{d}/{n}.png',ref%n,GROUPS[n])
+    if HERO[0]:
+        sh=f'{R}/public/assets/{name}_side.jpg'; heroine.PS.sheet(f'{R}/art/reference/player_side_back.png',sh,heroine.PS.expression)
+        if not os.environ.get('NO_REF'): heroine.PS.bake(m,views,d,['body','bodyR'],sh)
     if dz: m.v=[V((p.x,p.y,p.z-dz)) for p in m.v]
+    for w in m.w: (w or {}).pop('_s',None); (w or {}).pop('_b',None)
     for w in m.w:
         if w is None: raise Exception('missing weight')
         t=sum(w.values())
         for k in w: w[k]/=t
     a=ao(m,.22,26,.62,floor=0,tint=(.50,.44,.62) ); tri=m.tris()
-    ob=to_object(m,name,images(names+(['hair'] if HERO[0] else []),d),a); rig(name,ob)
+    ob=to_object(m,name,images(names+(['hair'] if HERO[0] else []),d),a); side_shape(ob,views if HERO[0] else {}); rig(name,ob)
     # measure after real triangulation
     me=ob.data; me.calc_loop_triangles(); n=len(me.loop_triangles)
     export(f'{R}/public/assets/{name}.glb',f'{R}/art/blend/{name}.blend')

@@ -26,12 +26,12 @@ def views(src,n):
         # the side drawing shows her left; her right limbs share the layout
         a,b=raw(src+'_side','body'); L.append((a[:,768:],b[:,768:]*(np.arange(768,2048)[None]>=np.where(np.arange(2048)<1280,1520,768)[:,None]),1.))
     else:
-        a,b=raw(src+'_side',n); L.append((a,b,1.6 if n=='face' else 1.))
-        if n=='face': L.append((a[:,::-1],b[:,::-1],.6))
-        else:
+        a,b=raw(src+'_side',n); b=b*((a.max(-1)<70)&(np.arange(2048)[None]>1330)) if n=='face' else b*0   # only the sideburn; planes facing the side get the side drawing itself (views.bake)
+        L.append((a,b,1.6))
+        if n!='face':
             m=np.zeros_like(b); c=a.copy()
             for x,y,w_,h in ((0,0,760,800),(760,0,760,800),(0,800,760,480),(760,800,760,480)): s=np.s_[y:y+h,x:x+w_]; m[s]=b[s][:,::-1]; c[s]=a[s][:,::-1]
-            L.append((c,m,.9))
+            L.append((c,m,.5))
     L.append((*raw(src+'_back',n),1.1))
     warm=lambda q:q[...,0]>q[...,2]*1.25
     zones=[np.s_[:,:]] if n=='face' else [np.s_[0:800,0:1520],np.s_[800:1280,0:1520],np.s_[0:1280,1520:],np.s_[1280:,768:]] if n=='body' else [np.s_[0:1280,752:],np.s_[1280:,:]]
@@ -46,10 +46,10 @@ def views(src,n):
         w=w.copy()
         if n=='body' and 0<i<3: w[110:170,:1520]=0; w[800:1280,:1520]*=.6   # tops of the shoulders belong to front and back view
         if n=='body' and i: w[800:808,:1520]=0
-        if n=='body' and not i: w[1664:1920,512:768]=0   # the ear is painted from the side
+        if n=='body': w[1664:1920,512:768]=0   # the ear is painted from the side
         W.append(w); out.append((c,(blur(w,2)*(w>0)*g)**4))
     t=sum(w for _,w in out); rgb=sum(c*w[...,None] for c,w in out)/np.maximum(t,1e-6)[...,None]; return rgb*(t>0)[...,None],np.max(W,0)
-def sheets(src,dst,names=('body','bodyR','face')):
+def sheets(src,dst,names=('body','bodyR')):
     """raw samples -> RGBA sheets stored next to the drawing"""
     for n in names:
         rgb,w=views(src,n)
@@ -66,11 +66,12 @@ def sheets(src,dst,names=('body','bodyR','face')):
         if n=='body': a[1664:1920,512:768]=np.maximum(a[1664:1920,512:768],blur((cov[1664:1920,512:768]).astype(np.float32),30)>.02); full=fill(rgb,w,(1,2,4,8,16,32)); a0,full0=a.copy(),full.copy()
         if n=='body':   # the side of the torso and shorts turned away from the viewer repeats the visible one
             for x,y,w_,h in ((0,190,760,610),(0,800,760,480)):
-                s=np.s_[y:y+h,x:x+w_]; own=np.clip((blur(cov.astype(np.float32),5)[s]-.5)*2,0,1); q=np.s_[y:y+h,760-x-w_:760-x]; fa,fr=a0[q][:,::-1],full0[q][:,::-1]; own=np.maximum(own,(fa<=0)*a[s]); t=own+(1-own)*fa
+                s=np.s_[y:y+h,x:x+w_]; own=np.clip((blur(cov.astype(np.float32),5)[s]-.5)*2,0,1); q=np.s_[y:y+h,760-x-w_:760-x]; fa,fr=a0[q][:,::-1],full0[q][:,::-1]*(1.22 if y==190 else 1); own=np.maximum(own,(fa<=0)*a[s]); t=own+(1-own)*fa
                 full[s]=(full[s]*own[...,None]+fr*((1-own)*fa)[...,None])/np.maximum(t,1e-4)[...,None]; a[s]=t
         if n=='body':   # the straps run on over the shoulder
             skin=np.median(full[130:170,1110:1170].reshape(-1,3),0)
             for x in (800,1240): s=np.s_[96:200,x:x+240]; full[s]=full[200:201,x:x+240]; full[96:127,x:x+240]=skin; a[s]=np.maximum(a[s],np.minimum(1,np.minimum(np.arange(240),np.arange(240)[::-1])/20.)[None])
+        if n=='body': full[104:194,566:706]=full[195:196,566:706]; full[384:428,636:724]=full[432:433,636:724]
         lum=full.max(-1)
         if n!='face':   # grazing planes must not come out brighter than the lit ones
             for y in range(0,2048,64):

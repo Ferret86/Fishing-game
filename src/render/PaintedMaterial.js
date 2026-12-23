@@ -20,6 +20,22 @@ const SURF = { // base colour work that runs after map * vertex colour
   leaf: `{ float a=vn(vW.xz*.16+3.),b=vn(vW.xz*1.7+vW.y*1.9); diffuseColor.rgb*=mix(vec3(.80,.90,.92),vec3(1.20,1.08,.82),a*.6+b*.4); }`,
 };
 const BUMP = { roof: .9, cobble: 1.3, stone: .9, wood: .45, rock: .8, plaster: .25 };
+// The player has two more shapes with their own paint, traced from the side and from the back drawing (attributes _side*, _back*).
+// uHead / uBody = how far the camera sees her left side, her right side, her back; uFace = which expression of the sheet to use.
+const sideShader = (s, u) => { Object.assign(s.uniforms, u);
+  s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+    attribute vec3 _side,_sidea,_siden,_back,_backa,_backn; uniform vec3 uBody,uHead; uniform float uFace; varying float vFlank; varying vec4 vSide; varying vec3 vBack;`)
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      vec3 uView=_backa.z>1.5?uHead:uBody; float sK=_sidea.z>2.5?uView.x:_sidea.z>.5?max(uView.x,uView.y):0.,bK=_backa.z>.5?uView.z:0.,sX=uView.y>uView.x?-1.:1.; objectNormal=normalize(mix(mix(objectNormal,_siden*vec3(sX,1.,1.),sK),_backn,bK));
+      vFlank=_sidea.z>1.5&&_sidea.z<2.5?smoothstep(.25,.8,abs(normal.x)):smoothstep(-.15,.3,normalize(_side*vec3(1.,0.,1.)+vec3(0.,0.,.0001)).x*sX); vSide=vec4(_sidea.xy+vec2(_sidea.z>.5&&_sidea.z<1.5?uFace*${(588 / 2304).toFixed(7)}:0.,0.),sK,normalize(_side*vec3(1.,0.,1.)+vec3(0.,0.,.0001)).x*sX); vBack=vec3(_backa.xy,bK); if(_backa.z>2.5){ vSide.z+=bK; vBack.z=0.; }`)
+    .replace('#include <begin_vertex>', 'vec3 transformed=mix(position+(_side-position)*sK,_back,bK);');
+};
+const sideFragment = (f) => f.replace('#include <common>', '#include <common>\nvarying float vFlank; varying vec4 vSide; varying vec3 vBack; uniform sampler2D uSheet;')
+  .replace('#include <color_fragment>', `#include <color_fragment>
+    vec3 bC=texture2D(uSheet,vBack.xy).rgb; // the sliver of hairband that shows between the hair from straight behind
+    if(vBack.x>.4774&&vBack.y<.248&&bC.r>.10) bC=mix(vec3(.022,.018,.022),bC,smoothstep(.9,1.,vBack.z));
+    diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(uSheet,vSide.xy).rgb,smoothstep(-.05,.05,vSide.z-mix(.86,.5,vFlank))*(vSide.y>.4673?1.-texture2D(uSheet,vSide.xy+vec2(1860./2304.,0.)).r:1.)); diffuseColor.rgb=mix(diffuseColor.rgb,bC,smoothstep(.35,.65,vBack.z));`)
+  .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '( gl_FrontFacing || vSide.z > .5 || vBack.z > .5 ) ? 1.0 : - 1.0'));
 export class PaintedMaterial extends THREE.MeshPhongMaterial {
   constructor({ map = null, tint = 0xffffff, sheen = 0, gloss = 24, vertexColors = false, wind = 0, wrap = 0.22, glow = 0, kind = '', side = THREE.FrontSide, ...rest } = {}) {
     super({ map, color: tint, vertexColors, side, shininess: gloss, specular: new THREE.Color().setScalar(sheen), toneMapped: false, ...rest });
@@ -83,9 +99,18 @@ export class PaintedMaterial extends THREE.MeshPhongMaterial {
           vec3 q=lp-o; float al=dot(q,r); float ds=length(q-r*al); room+=lit*fxNight*vec3(1.2,.85,.45)*smoothstep(.17,.13,ds)*step(al,t);
           float fre=pow(1.-abs(dot(vd,Nn)),3.); vec3 sky=mix(fxFog,fxGlow,.2); float streak=smoothstep(.45,.75,tx.b)*.35; room=mix(room,sky*(.55+.45*tx.b),clamp(.12+streak*(1.-fxNight)+fre*.7,0.,.85)*(1.-.75*fxNight*lit)); float cur=step(max(abs(l.x),abs(l.y)),.385)*(1.-roomK)*smoothstep(.35,.6,tx.g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.62,.27)*(tx.g*1.15),cur*lit*fxNight); room+=0.; curK=cur*lit*fxNight; }`);
     }
-    s.fragmentShader = f;
+    s.fragmentShader = f; if (this.sideShape) { sideShader(s, this.sideShape); s.fragmentShader = sideFragment(f); }
   }
-  customProgramCacheKey() { return 'painted' + (this.defines.WIND || 0) + this.kind; }
+  customProgramCacheKey() { return 'painted' + (this.defines.WIND || 0) + this.kind + (this.sideShape ? 'S' : ''); }
+  /** give a character its side and back shapes; returns a function that has to be called once per frame with the camera */
+  static turnable(root, map) {
+    map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8; const sheet = { value: map }, face = { value: 0 }, M4 = THREE.Matrix4, p = new THREE.Vector3(), q = new THREE.Vector3(), inv = new M4(), ss = THREE.MathUtils.smoothstep, bones = {}, set = [];
+    root.updateMatrixWorld(true); root.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+    for (const n of ['head', 'chest']) set.push({ b: bones[n], rest: new M4().multiplyMatrices(inv.copy(root.matrixWorld).invert(), bones[n].matrixWorld), v: { value: new THREE.Vector3() } });
+    root.traverse((o) => { if (!o.isMesh || !o.geometry.attributes._side) return; for (const m of [].concat(o.material)) { m.sideShape = { uHead: set[0].v, uBody: set[1].v, uFace: face, uSheet: sheet }; m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide; m.needsUpdate = true; } });
+    return (cam, f = 0) => { if (cam.isOrthographicCamera) p.set(0, 0, 50).applyMatrix4(cam.matrixWorld); else p.setFromMatrixPosition(cam.matrixWorld); face.value = f;
+      for (const s of set) { q.copy(p).applyMatrix4(inv.copy(s.b.matrixWorld).invert()).applyMatrix4(s.rest); const a = Math.atan2(q.x, q.z) * 180 / Math.PI, b = Math.abs(a), up = 1 - ss(Math.abs(q.y - 1.55) / Math.max(Math.hypot(q.x, q.z), .01), .8, 1.4), k = ss(b, 124, 158), H = s.b === bones.head, w = (H ? ss(b, 33, 65) * (1 - k) : ss(b, 44, 80) * (1 - ss(b, 98, 130))) * up; s.v.value.set(a > 0 ? w : 0, a < 0 && s.b !== bones.head ? w : 0, k * up); } };
+  }
   /** swap every imported glTF material for a PaintedMaterial, keeping map + vertex colour */
   static adopt(root, opts = {}) {
     const cache = new Map();

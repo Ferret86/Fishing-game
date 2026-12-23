@@ -233,4 +233,4 @@ def reset(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def export(path, blend=None, jpeg=True, **k):
     if blend: bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=blend,compress=True)
     bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',export_yup=True,export_normals=True,export_vertex_color='ACTIVE',export_all_vertex_colors=False,
-        export_image_format='JPEG' if jpeg else 'AUTO',export_image_quality=90,export_animations=False,export_extras=True,**k)
+        export_image_format='JPEG' if jpeg else 'AUTO',export_image_quality=90,export_animations=False,export_extras=True,export_attributes=True,**k)

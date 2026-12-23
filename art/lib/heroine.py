@@ -4,6 +4,7 @@ through a reconstruction of the drawing's camera onto a plane of the head, so th
 Head space: x = her left, -y = forwards, z = up."""
 import math
 from geo import *
+import views as PS
 TH=math.radians(18); SX=-.0229; CY,CT=.87,.845; K=math.tan(math.radians(11))/768; D=768*.00118/math.tan(math.radians(11))
 _f=V((0,CT-CY,-D)).normalized(); _r=V((1,0,0)); _u=_r.cross(_f)
 _c,_s=math.cos(TH),math.sin(TH)
@@ -69,19 +70,25 @@ def head(fuv,crown=True):
             if h and h<d.length+.007: p.xyz=c+d.normalized()*(h-.007)
     rows.append([V((p.x*.42,p.y*.35,1.690)) for p in rows[-1]])
     n=len(rows[0]); full=[r+[V((-p.x,p.y,p.z)) for p in r[-2:0:-1]] for r in rows]
-    for r,q in zip(full[1:],RIGHT): r[-5]=V((-q[0],q[1],r[-5].z)); N=len(full[0]); vs=[p for r in full for p in r]
+    for r,q in zip(full[1:],RIGHT): r[-5]=V((-q[0],q[1],r[-5].z))
+    N=len(full[0]); par=list(range(len(full)-1))
+    # extra rows for the lips, the mouth line and the bridge of the nose: flat in the front shape, needed by the side shape
+    for i,t in ((5,.47),(4,.5),(3,.5),(2,.45),(1,.5)): full.insert(i+1,[a.lerp(b,t) for a,b in zip(full[i],full[i+1])]); par.insert(i,par[i])
+    vs=[p for r in full for p in r]
     fs=[]
     for i in range(len(full)-1):
         for j in range(N):
             a,b,c,d=i*N+j,i*N+(j+1)%N,(i+1)*N+(j+1)%N,(i+1)*N+j
             # split quads along the shorter, convex diagonal, mirrored on both sides, so the facets are symmetrical
-            fs+=[(a,b,c),(a,c,d)] if (j<N//2)==(i in (1,2,5,6)) else [(a,b,d),(b,c,d)]
+            fs+=[(a,b,c),(a,c,d)] if (j<N//2)==(par[i] in (1,2,5,6)) else [(a,b,d),(b,c,d)]
     if fnormal([vs[k] for k in fs[8*N*2]]).y>0: fs=[f[::-1] for f in fs]
     top=[(len(full)-1)*N+j for j in range(N)]; fs.append(top if fnormal([vs[k] for k in top]).z>0 else top[::-1])
     # broad planes stay crisp; only the lids and lips are blended a little
     # scalp under and behind the band is hair-coloured, everything else uses the face sheet
     def scalp(f): c=sum((vs[k] for k in f),V())/len(f); return (c.x<-.045 and c.z>1.60) or (c.z>1.605 and c.y>-.010) or (c.z>1.566 and c.y>.012) or (c.z>1.468 and c.y>.034)
-    w=[{'head':1}]*len(vs); m.add(vs,[f for f in fs if not scalp(f)],'face',fuv,'#ffffff',.72,w); m.add(vs,[f for f in fs if scalp(f)],'body',lambda p,n,i:(.10+p.x*.2,1-(1400+(1.76-p.z)*600)/2048),'#d8d4dc',.34,w); return m
+    bf=BVHTree.FromPolygons(vs,fs); side=PS.head(full,lambda U,V_:bf.ray_cast(EYE,ray(U,V_))[0],DZ,N)
+    w=[PS.tag({'head':1},p.x,q) for p,q in zip(vs,side)]
+    m.add(vs,[f for f in fs if not scalp(f)],'face',fuv,'#ffffff',.72,w); m.add(vs,[f for f in fs if scalp(f)],'body',lambda p,n,i:(.10+p.x*.2,1-(1400+(1.76-p.z)*600)/2048),'#d8d4dc',.34,w); return m
 def poly(m,vs,fs,mat,uv,col,sm,w,inside):
     """closed facet body: every face is turned to look away from `inside`"""
     P=[V(p) for p in vs]; o=[]
@@ -98,7 +105,8 @@ def ears(m,uvr):
     for sd in (1,-1):
         A=[py(*q) for q in out]; n=len(A); B=[py(u,v,q[2]+.0035) for (u,v),q in zip(bowl,out)]; base=[V((.056,p.y+.006,p.z)) for p in A]; mid=py(1330,880,.050)
         vs=[V((sd*p.x,p.y,p.z if sd>0 else 1.55+(p.z-1.55)*.62)) for p in base+A+B+[mid]]; r=lambda a,b:[(a+i,a+(i+1)%n,b+(i+1)%n,b+i) for i in range(n)]; w=[{'head':1}]*len(vs)
-        cols=lambda i:'#ffffff' if i<n else ('#fff2ea' if i<2*n else ('#d8bcae' if (i-2*n) in (0,1,2,3) else '#b99a8c'))
+        if sd>0: e=PS.EAR; o=(281,262); I=[(lerp(x,o[0],.33),lerp(y,o[1],.33)) for x,y in e]; w=[PS.tag({'head':1},x_,q) for x_,q in zip([.080]*11+[.101]*11+[.096]*11+[.088],[(x*.94+o[0]*.06,y*.94+o[1]*.06) for x,y in e]+e+I+[o])]
+        cols=lambda i:'#ffffff' if i<n else ('#fff2ea' if i<2*n else ('#d8bcae' if (i-2*n) in (0,1,2,3) else '#b99a8c') if sd<0 else '#f0ded4')
         poly(m,vs,r(0,n),'body',sk,cols,.12,w,(sd*.084,.0,1.53)); poly(m,vs,r(n,2*n),'body',sk,lambda i:cols(n+i),.12,w,lambda c:c-V((sd*.6,-.8,0)))
         poly(m,vs[2*n:],[(i,(i+1)%n,n) for i in range(n)],'body',sk,lambda i:cols(2*n+i),.12,w[2*n:],(sd*.035,.075,1.53))
 BB=[(924,219,-.020),(1050,232,-.012),(1135,260,-.002),(1265,360,.018),(1330,455,.034),(1366,540,.046),(1383,640,.055),(1366,772,.059)]
@@ -108,7 +116,7 @@ def band(m,uvr):
     b=[V((-p.x,p.y,p.z)) for p in b[2:0:-1]]+b; f=[V((-p.x,p.y,p.z)) for p in f[2:0:-1]]+f; c0=V((0,.0,1.56)); rs=[]
     for p,q in zip(b,f):
         o=((p+q)/2-c0); o.y*=.6; o.normalize(); rs.append([q-o*.0055,q+o*.0005,q*.86+p*.14+o*.0035,q*.12+p*.88+o*.0035,p+o*.0002,p-o*.012])
-    m.loft(rs,'body',lambda i:srgb('#b8806a' if i%6==0 else '#ffffff'),.22,(1,1),lambda p,n,i:uvr('band',128+p.x*1100,64+(p.y+.03)*900),[{'head':1}]*(6*len(rs)))
+    m.loft(rs,'body',lambda i:srgb('#b8806a' if i%6==0 else '#ffffff'),.22,(1,1),lambda p,n,i:uvr('band',128+p.x*1100,64+(p.y+.03)*900),[PS.tag({'head':1},p.x*1.07+(.003 if p.x>.02 else 0),q) for p,q in zip([p for r in rs for p in r],PS.band())])
 def lock(m,uvr,out,ridge,fr,back,b2=None,tip=()):
     """hair wedge: drawn outline (U,V,Z), drawn inner ridge points, explicit front facets, and a hidden back ridge"""
     P=[py(*q) for q in out+ridge]+[V((x,y,z+DZ)) for x,y,z in back]; n=len(out); r=len(ridge); k=len(back); fs=list(fr); g=n+r
@@ -145,6 +153,7 @@ def facets(m,first):
         P=[m.v[k] for k in m.f[i]]; n=fnormal(P).normalized(); q={v:f(n) for v,f in see.items()}; sc={v:q[v].z for v in q}
         if n.x<0: sc['side']-=.35
         v=max(sc,key=sc.get); L=1.75*max(0,q[v].dot(S_))+1.85*(.52+.18*(1+q[v].y)); g=min(1,.95/L); m.mat[i]='hair'; m.uv[i]=[at(v,p) for p in P]; m.col[i]=(g,g,g)
+        if v=='side' and n.x<0: m.uv[i]=[(424/SW,1-404/SH)]*len(P); g=min(1,g*(1.02+.06*((i*37)%4))); m.col[i]=(g,g,g)   # no drawing shows her right side: plain facets
 def hull(m,uvr,front,free,light=(-.1,.35,.85),b2=None,ax=None):
     """broad faceted hair mass: front = (U,V,y) on the front drawing, free = (x,y,z) measured in the side and back drawing"""
     import bmesh
@@ -156,11 +165,29 @@ def hull(m,uvr,front,free,light=(-.1,.35,.85),b2=None,ax=None):
     if b2:
         for i,p in enumerate(P): a=sstep(ax[0],ax[1],-p.x if ax[2]=='x' else -p.z); w[i]={'head':1-a,b2:a} if a>0 else {'head':1}
     m.add(P,fs,'body',lambda p,n,i:uvr('hair',30+((i*97+B*13)%7)*60+(p.x+p.y)*160,60+(1.76-p.z)*1150),lambda i:(t[i],t[i]*.985,t[i]),0,w)
+LOCK=lock
+def split(m,first,a,b):
+    """new vertex in the middle of the hull edge whose ends lie nearest to a and b in the side view"""
+    near=lambda q:min(range(first,len(m.v)),key=lambda k:math.dist(PS.cur(m.v[k],DZ),q)); a,b=near(a),near(b); n=len(m.v); m.v.append((m.v[a]+m.v[b])/2); m.w.append(dict(m.w[a])); hit=0
+    for i in range(len(m.f)-1,-1,-1):
+        f=m.f[i]
+        for j in range(len(f)):
+            if {f[j],f[(j+1)%len(f)]}=={a,b}:
+                r=f[j+1:]+f[:j+1]; T=[[n,p,q] for p,q in zip(r,r[1:])]; hit+=1
+                for t in T[1:]:
+                    m.f.append(t)
+                    for L in (m.uv,m.mat,m.col,m.sm,m.noao): L.append(list(L[i][:3]) if L is m.uv else L[i])
+                m.f[i]=T[0]; m.uv[i]=list(m.uv[i][:3]); break
+    print('fold',hit,[tuple(round(c) for c in PS.cur(m.v[k],DZ)) for k in (a,b)]); return n
 def hair(m,uvr,backlock):
-    H=lambda *a,**k:hull(m,uvr,*a,**k); first=len(m.f)
+    n0=[]; folds=[]; first=len(m.f)
+    def H(*a,**k): n0.append((f'H{len(n0)}',len(m.v))); hull(m,uvr,*a,**k)
+    def lock(*a,**k): n0.append((f'L{len(n0)}',len(m.v))); LOCK(*a,**k)
     # back of the head: one big mass, deepest at ear height
     H([],[(.037,.066,1.672),(.018,.075,1.688),(.012,.127,1.668),(-.018,.134,1.651),(.030,.156,1.610),(.040,.1845,1.575),(-.057,.160,1.521),(.030,.158,1.501),(.012,.119,1.448),(-.030,.072,1.419),(-.066,.060,1.436),(-.127,.050,1.5147),
         (-.081,.100,1.6144),(.055,.054,1.437),(.058,.092,1.465),(.092,.098,1.535),(-.062,.108,1.452),(-.06,.02,1.66),(0,.02,1.450),(.02,.03,1.66)])
+    # two folds in the outline of the side drawing; flat in every other view
+    for a,b,q in PS.FOLD: folds.append((split(m,n0[0][1],a,b),q))
     # her left side: three overlapping wedges behind band and ear
     H([(1225,185,.040),(1467,400,.055),(1472,562,.070),(1375,560,.052),(1262,370,.022),(1132,262,.004)],[(.022,.072,1.688),(.05,.095,1.668),(.066,.105,1.615),(.02,.100,1.62)],(.35,.1,.85))
     H([(1360,540,.060),(1472,558,.076),(1601,768,.085),(1480,962,.080),(1360,986,.076),(1385,800,.074)],[(.072,.115,1.598),(.080,.125,1.550),(.058,.125,1.500),(.02,.09,1.55)],(.35,.1,.85))
@@ -182,14 +209,13 @@ def hair(m,uvr,backlock):
     # long lock hanging behind the cheek
     lock(m,uvr,[(272,860,-.060),(420,640,-.075),(600,700,-.040),(640,1000,-.014),(612,1138,.000),(463,1330,-.006),(270,998,-.050)],[(458,1000,-.072)],
          [(i,(i+1)%7,7) for i in range(7)],[(-.100,.030,1.54)],'hair2',[(5,1),(6,.5),(7,.4),(4,.5)])
-    facets(m,first)
-    # the band shows once more at the back, in the fold between the masses
-    bv=m.bvh(); O=[(699,145),(680,152),(670,161),(660,178),(655,195),(654,210),(656,225)]; I=[(701,145),(693,152),(682,161),(669,178),(663,195),(660,210),(656.5,225)]; vs=[]
-    for a,b in O+I:
-        x,z=(727-a)*MPP,(1368-b)*MPP+DZ; h=bv.ray_cast(V((x,.4,z)),V((0,-1,0)))[0]; vs.append(V((x,h.y if h else .1,z)))
-    for k in range(len(O)): vs[k].y=vs[k+len(O)].y=max(vs[k].y,vs[k+len(O)].y)+.003
-    n=len(O); fs=[(i,i+1,n+i+1,n+i) for i in range(1,n-2)]+[(0,1,n+1),(n-2,n-1,2*n-2)]; fs=[f if fnormal([vs[k] for k in f]).y>0 else f[::-1] for f in fs]; m.add(vs,fs,'body',lambda p,n,i:uvr('band',60+p.x*900,64+(1.62-p.z)*700),'#ffffff',.1,[{'head':1}]*len(vs))
-
+    facets(m,first); back={}
+    for (k,a),b in zip(n0,[q[1] for q in n0[1:]]+[len(m.v)]):
+        for i in range(a,b): m.w[i]=PS.tag(m.w[i],m.v[i].x,PS.HAIR.get(k,{}).get(i-a) or PS.cur(m.v[i],DZ))
+        for i,q in PS.BHAIR.get(k,{}).items(): back[a+i]=q
+    for i,q in folds: m.w[i].update(_s=(m.v[i].x,*q))
+    f=PS.loose([(PS.curb(m.v[i],DZ),q) for i,q in back.items()])
+    for i in range(n0[0][1],len(m.v)): m.w[i]['_b']=back.get(i) or f(PS.curb(m.v[i],DZ))
 # ------------------------------------------------------------------ face paint, traced from the drawing
 def face(c,cfg,mode,fuv,shade,mix):
     """c: 2048 canvas. Everything is given in drawing coordinates and lands on the face sheet through the head mesh."""
