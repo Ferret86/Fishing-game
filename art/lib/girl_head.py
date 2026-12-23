@@ -100,6 +100,16 @@ def ball():
     for x,sy in ((24,145),(-13,159),(-50,166),(-61,189),(28,217),(-42,256),(-84,238),(68,238),(26,279),(2,309),(56,306),(40,323),(-21,328),(-54,317),(-80,284),(52,172)):
         bk=np.interp(sy,[140,170,217,256,281,309,331],[336,362,386,374,356,340,312]); w=np.interp(sy,[140,172,206,243,284,331],[50,72,84,88,78,44] if x<0 else [42,58,70,72,66,46]); o.append((x,304+(bk-304)*(1-min(abs(x)/(w*1.06),1)**2.5)**.4,sy))
     return o+[(-88,304,256),(-86,304,206),(-60,304,160),(-66,304,306),(58,316,200),(62,316,262),(44,310,296),(30,280,170),(-55,262,170)]
+def wrap(pts,rx,rf,mid=252,n=2.5,up=None):
+    """lays the fringe around the head: a corner may reach far to the side or far to the front, not both, or it sticks out like the peak of a cap when seen
+    from between. A corner outside the curve moves onto it and keeps the outline from the front; with `up` a second one, that much higher, keeps the outline from the side"""
+    o=[]
+    for x,sx,sy in pts:
+        f=mid-sx; a=min(abs(x)/rx,.985)
+        if x>=0 or f<=0 or a**n+(f/rf)**n<=1: o.append((x,sx,sy)); continue
+        o.append((x,mid-rf*(1-a**n)**(1/n),sy)); g=min(f,rf*.9)
+        if up is not None: o.append((-rx*(1-(g/rf)**n)**(1/n),mid-g,sy-up))
+    return o
 HAIR=dict(
  back=ball(),
  upper=[(30,263,148),(40,300,137),(58,303,142),(84,316,177),(83,320,207),(62,283,184),(68,292,200),(46,326,158),(59,331,180),(64,336,202),(22,317,144),(10,308,145),(25,300,205),(72,326,214)],
@@ -113,6 +123,8 @@ HAIR=dict(
  fill=[(-66,242,176),(-80,262,196),(-84,300,206),(-80,262,236),(-70,238,214),(-80,300,284),(-76,268,292),(-40,250,160),(-40,320,220),(-50,290,300),(-72,244,250),(-8,288,144),(14,286,146),(-68,228,206)],
  lock=[(-86,194,256),(-60,196,232),(-99,178,247),(-76,251,341),(-100,232,278),(-62,181,269),(-60,176,248),(-60,250,300),(-90,204,244),(-60,240,240),(-56,268,300),(-88,262,300)],
 )
+for k,up in (('crown',24),('bang',None),('sweep',None),('lock',None)): HAIR[k]=wrap(HAIR[k],130,113,up=up)
+HAIR['bang']+=[(-70,147,274),(-66,150,212),(-56,160,180)]   # the front lock ends in its own tip, beside the one of the outer lock
 # ---- hairband: front and back edge on the side drawing, x from the front drawing
 BF=[(211,161),(221,170),(231,181),(244,197),(255,211),(265,225),(277,240)]; BB=[(248,141.5),(259,149),(270,161),(282,179),(291,198),(295.5,220),(297,241)]
 BFx=[-22,6,31,49,58,63,66]; BBx=[8,28,43,57,65,69.5,71]

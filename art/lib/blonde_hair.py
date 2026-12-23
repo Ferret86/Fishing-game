@@ -26,6 +26,10 @@ LOBES = dict(
         (-1, 687, 68), (-10, 673.6, 80), (-22, 656, 103.6), (-36, 660, 120), (-50, 666.4, 136), (-59, 674, 149), (-6, 700, 74), (-17, 694, 98), (-34, 696, 122), (-54, 696, 146), (-40, 704, 84)],
  bridge=[(14, 728, 54), (22, 724, 76), (15.6, 709, 58), (19.4, 709.6, 79.6), (12, 702, 58.6), (12.6, 700.6, 73), (-6, 690.4, 57), (-1.4, 687, 68.6), (-15, 695, 60), (-10, 688, 74), (-14, 710, 60), (4, 712, 81), (-14, 704, 82)],
  strand=[(-60, 712, 118), (-44, 710, 118), (-42, 744, 118), (-57, 748, 118), (-58.6, 705.6, 142), (-45, 707, 142), (-43, 738, 142), (-56, 738, 142), (-53.6, 708.4, 166), (-45.4, 709.4, 166), (-46, 728, 166), (-47, 716, 188)])
+def wrap(pts, rx=77, rf=104, mid=763, n=2.5):
+    """lays the fringe around the head: a corner may reach far to the side or far to the front, not both, or it sticks out like the peak of a cap"""
+    return [(x, max(y, mid-rf*(1-min(abs(x)/rx, .985)**n)**(1/n)) if x < 0 else y, z) for x, y, z in pts]
+for k in ('sweep', 'front', 'strand'): LOBES[k] = wrap(LOBES[k])
 # the ponytail: two bodies described by lines that run along the hair, from its top middle (line 0) round to its underside. Narrow in the ring it swells at once
 # to the broad crown above and behind it; the hanging strand comes out below the crown and has the outline of a drop.
 def lines(rows):
