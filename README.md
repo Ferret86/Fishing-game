@@ -45,3 +45,5 @@ Dreieckszahlen: `docs/triangle-counts.json`. Schritte bis Steam: `docs/STEAM.md`
 
 ### Matching the player to the concept drawing
 `art/reference/player.png` is the drawing. `node tools/reference.cjs fit` (dev server on port 5199) finds its stance, `node tools/reference.cjs project /art/reference/player.png <folder>` carries its painted planes over to the texture sheets of our own model, and `python art/lib/project.py <folder> art/reference` stores them. `art/build_characters.py player` merges them; build with `NO_REF=1` before projecting again. `/refview.html` shows the model in the framing of the drawing.
+
+The side and back sheet (`art/reference/player_side_back.png`) goes through the same steps with `VIEW=side` or `VIEW=back`; keep the results in `<folder>_side` and `<folder>_back` next to the front one, and `art/lib/project.py <folder> art/reference` joins the three.

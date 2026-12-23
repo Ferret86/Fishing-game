@@ -9,7 +9,10 @@ export class Input {
     addEventListener('mouseup', (e) => { if (e.button === 0) this.act = false; else this.drag = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => { if (this.locked || this.drag || (this.noLock && this.enabled)) { this.look[0] += e.movementX; this.look[1] += e.movementY; } });
     el.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
-    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; if (was && !this.locked && this.enabled && !this.releasing) this.pressed.add('menu'); this.releasing = false; });
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el;
+      // a lock granted late, after a dialogue has opened, is handed back; only a lock the player broke with Esc opens the menu
+      if (this.locked) { if (was) this.releasing = false; if (!this.enabled) this.unlock(); return; }
+      if (was && this.enabled && !this.releasing) this.pressed.add('menu'); this.releasing = false; });
     document.addEventListener('pointerlockerror', () => (this.noLock = true));
     this.setupTouch();
   }

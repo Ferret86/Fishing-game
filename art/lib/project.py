@@ -16,10 +16,43 @@ def fill(rgb,w,steps=(1,2,4,8,16,32,64,128)):
         if known.all(): break
         ww=blur(known.astype(np.float32),r); cc=blur(out*known[...,None],r); ok=(~known)&(ww>.02); out[ok]=cc[ok]/ww[ok][:,None]; known=known|ok
     return out
+def raw(src,n): return np.array(Image.open(f'{src}/{n}_rgb.png').convert('RGB'),np.float32),np.array(Image.open(f'{src}/{n}_w.png').convert('L'),np.float32)
+def views(src,n):
+    """front, side and back drawing in one sheet: the front one leads, then whichever sees a texel most squarely"""
+    F=raw(src,n); L=[(*F,3.)]
+    if not os.path.exists(src+'_side'): return F
+    if n=='bodyR':   # both shoes share one side panel
+        a,b=raw(src,'body'); q=np.s_[1280:1920,400:]; F[1][q]=b[:,768:][q]; F[0][q]=a[:,768:][q]
+        # the side drawing shows her left; her right limbs share the layout
+        a,b=raw(src+'_side','body'); L.append((a[:,768:],b[:,768:]*(np.arange(768,2048)[None]>=np.where(np.arange(2048)<1280,1520,768)[:,None]),1.))
+    else:
+        a,b=raw(src+'_side',n); L.append((a,b,1.6 if n=='face' else 1.))
+        if n=='face': L.append((a[:,::-1],b[:,::-1],.6))
+        else:
+            m=np.zeros_like(b); c=a.copy()
+            for x,y,w_,h in ((0,0,760,800),(760,0,760,800),(0,800,760,480),(760,800,760,480)): s=np.s_[y:y+h,x:x+w_]; m[s]=b[s][:,::-1]; c[s]=a[s][:,::-1]
+            L.append((c,m,.9))
+    L.append((*raw(src+'_back',n),1.1))
+    warm=lambda q:q[...,0]>q[...,2]*1.25
+    zones=[np.s_[:,:]] if n=='face' else [np.s_[0:800,0:1520],np.s_[800:1280,0:1520],np.s_[0:1280,1520:],np.s_[1280:,768:]] if n=='body' else [np.s_[0:1280,752:],np.s_[1280:,:]]
+    out=[]; W=[]
+    for i,(c,w,g) in enumerate(L):
+        c=c.copy()
+        if i:
+            for z in zones:
+                for t in (True,False) if z[0].start!=1280 else ():
+                    p=F[0][z][(F[1][z]>8)&(warm(F[0][z])==t)]; m=(w[z]>8)&(warm(c[z])==t); q=c[z][m]
+                    if len(p)>3000 and len(q)>1500: k=np.clip(np.median(p,0)/np.median(q,0),.75,1.35); c[z]=np.where((warm(c[z])==t)[...,None],c[z]*k,c[z])
+        w=w.copy()
+        if n=='body' and 0<i<3: w[110:170,:1520]=0; w[800:1280,:1520]*=.6   # tops of the shoulders belong to front and back view
+        if n=='body' and i: w[800:808,:1520]=0
+        if n=='body' and not i: w[1664:1920,512:768]=0   # the ear is painted from the side
+        W.append(w); out.append((c,(blur(w,2)*(w>0)*g)**4))
+    t=sum(w for _,w in out); rgb=sum(c*w[...,None] for c,w in out)/np.maximum(t,1e-6)[...,None]; return rgb*(t>0)[...,None],np.max(W,0)
 def sheets(src,dst,names=('body','bodyR','face')):
     """raw samples -> RGBA sheets stored next to the drawing"""
     for n in names:
-        rgb=np.asarray(Image.open(f'{src}/{n}_rgb.png').convert('RGB'),np.float32); w=np.asarray(Image.open(f'{src}/{n}_w.png').convert('L'),np.float32)
+        rgb,w=views(src,n)
         if n=='body': t=rgb[:240,:760]; w=w.copy(); w[:240,:760][~((t[...,0]>t[...,2]*1.9)|(t[...,2]>t[...,0]*1.3))]=0; rgb=rgb*(w>0)[...,None]   # outline pixels already mixed with the backdrop
         if n!='face':   # on arms, legs, hands and ear only clean skin colour counts
             w=w.copy(); dx=768 if n=='bodyR' else 0
@@ -35,14 +68,17 @@ def sheets(src,dst,names=('body','bodyR','face')):
             for x,y,w_,h in ((0,190,760,610),(0,800,760,480)):
                 s=np.s_[y:y+h,x:x+w_]; own=np.clip((blur(cov.astype(np.float32),5)[s]-.5)*2,0,1); q=np.s_[y:y+h,760-x-w_:760-x]; fa,fr=a0[q][:,::-1],full0[q][:,::-1]; own=np.maximum(own,(fa<=0)*a[s]); t=own+(1-own)*fa
                 full[s]=(full[s]*own[...,None]+fr*((1-own)*fa)[...,None])/np.maximum(t,1e-4)[...,None]; a[s]=t
+        if n=='body':   # the straps run on over the shoulder
+            skin=np.median(full[130:170,1110:1170].reshape(-1,3),0)
+            for x in (800,1240): s=np.s_[96:200,x:x+240]; full[s]=full[200:201,x:x+240]; full[96:127,x:x+240]=skin; a[s]=np.maximum(a[s],np.minimum(1,np.minimum(np.arange(240),np.arange(240)[::-1])/20.)[None])
         lum=full.max(-1)
         if n!='face':   # grazing planes must not come out brighter than the lit ones
             for y in range(0,2048,64):
                 for x in range(0,full.shape[1],64):
-                    s=np.s_[y:y+64,x:x+64]; big=np.s_[max(0,y-128):y+192,max(0,x-64):x+128]; ok=(w[big]>40)
+                    s=np.s_[y:y+64,x:x+64]; big=np.s_[max(0,y-128):y+192,max(0,x-64):x+128]; ok=(w[big]>13)
                     if ok.sum()>200: cap=np.percentile(lum[big][ok],97)*1.03; full[s]*=np.minimum(1,cap/np.maximum(lum[s],1))[...,None]
         if n!='face':   # the light of the drawing must not glow when she turns: tame the brightest limb paint
-            for x,y,w_,h in ((1520,0,264,1000),(1784,0,264,1280),(1520,1000,264,280)):
+            for x,y,w_,h in ((1520,0,264,1000),(1784,0,264,1280),(1520,1000,264,280))+(((512,1664,256,256),) if n=='body' else ()):
                 s=np.s_[y:y+h,x-dx:x-dx+w_]; l=full[s].max(-1); m=np.median(l[a[s]>.9])*1.08; full[s]*=np.where(l>m,(m+(l-m)*.45)/np.maximum(l,1),1)[...,None]
         Image.fromarray(np.dstack([full,a*255]).clip(0,255).astype(np.uint8)).save(f'{dst}/{n}_paint.png',optimize=True)
 def load(p): 
