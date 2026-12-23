@@ -128,14 +128,13 @@ def boat():
     m.tube([(O[0][0][0],L/2,.64),(O[0][9][0],L/2,.64)],.055,6,'wood','#8a5b3f',.1); m.box((.09,.16,1.25),(0,-L/2-.02,.62),(-.12,0,0),mat='wood',col='#8a5b3f')
     # wheelhouse
     with m.push((0,-.62,.12)):
-        w,d,h=1.15,1.15,1.75
+        w,d,h=1.15,1.15,1.92
         for s in (-1,1): m.box((.07,d,.95),(s*w/2,0,.47),mat='wood',col='#f6ead2'); m.box((.09,.09,h),(s*w/2,-d/2+.03,h/2),mat='wood',col='#e4603a'); m.box((.09,.09,h),(s*w/2,d/2-.03,h/2),mat='wood',col='#e4603a'); m.box((.09,d,.10),(s*w/2,0,.95),mat='wood',col='#e4603a')
         m.box((w,.07,.95),(0,-d/2,.47),mat='wood',col='#f6ead2'); m.box((w,.09,.10),(0,-d/2,.95),mat='wood',col='#e4603a'); m.box((.07,.07,.75),(0,-d/2,1.35),mat='wood',col='#e4603a')
         for x in (-.28,.28): fq(m,x,-d/2-.012,.99,.52,.66,((.031,.783),(.118,.783),(.118,.868),(.031,.868)),'window')
         m.box((w+.42,d+.45,.09),(0,-.05,h+.06),(.05,0,0),mat='wood',col='#2f6f7c',jit=.012); m.box((w+.2,d+.2,.06),(0,-.05,h+.0),(.05,0,0),mat='wood',col='#f6ead2')
         m.box((.8,.3,.08),(0,-d/2+.24,.86),(-.3,0,0),mat='wood',col='#8a5b3f')
-        rg=[(math.cos(a)*.21,math.sin(a)*.21*.95-.0,math.sin(a)*.05) for a in [i*pi/6 for i in range(13)]]
-        with m.push((0,-d/2+.42,1.02),(pi/2-.45,0,0)): m.tube([(x,y,0) for x,y,_ in rg],.018,5,'wood','#8a5b3f'); [m.tube([(math.cos(a)*-.25,math.sin(a)*-.25,0),(math.cos(a)*.25,math.sin(a)*.25,0)],.011,5,'wood','#8a5b3f') for a in (0,pi/3,2*pi/3)]
+        m.cyl(.030,.024,.16,(0,-d/2+.30,.965),(-pi/2+.45+pi,0,0),n=7,mat='metal',col='#5a6478')   # column that carries the wheel
         m.cyl(.04,.03,1.35,(0,.2,h+.1),n=6,col='#8a5b3f'); m.cyl(.06,.06,.13,(0,.2,h+1.40),n=6,mat='lampglass',col='#ffe2a0'); m.add([(0.02,.2,h+1.32),(.02,.72,h+1.18),(.02,.2,h+1.0)],[(0,1,2),(2,1,0)],'cloth',lambda p,n,i:(p.y,p.z),'#f0883c'); m.tube([(0,.2,h+1.3),(0,-1.9,1.05)],.010,4,'rope',caps=(0,0)); m.tube([(0,.2,h+1.3),(0,3.3,.7)],.010,4,'rope',caps=(0,0))
         for s in (-1,1): m.push((s*(w/2+.07),.05,.55),(0,0,s*pi/2)); lifebuoy(m); m.pop()
     # deck dressing
@@ -148,6 +147,11 @@ def boat():
     m.cyl(.03,.03,.42,(-.85,L/2-.7,.62),(-.5,0,0),n=6,mat='metal',col='#4a5463'); m.box((.26,.30,.46),(.55,L/2+.12,.52),(.10,0,0),mat='metal',col='#e4603a',taper=(.85,.8)); m.box((.12,.14,.8),(.55,L/2+.16,-.02),mat='metal',col='#4a5463')
     for i in range(3): m.box((.05,.02,.26),(.55,L/2+.24,-.42),(0,i*2*pi/3,0),mat='metal',col='#6b7280')
     return m
+def wheel():
+    """ship's wheel around local Z; the game turns it with the helm and puts the hands on the rim"""
+    m=Mesh(random.Random(4)); m.tube([(math.cos(a)*.21,math.sin(a)*.21,0) for a in [i*pi/8 for i in range(17)]],.017,6,'wood','#8a5b3f',.3,(0,0))
+    for a in (0,pi/3,2*pi/3): m.tube([(math.cos(a)*-.27,math.sin(a)*-.27,0),(math.cos(a)*-.21,math.sin(a)*-.21,0),(math.cos(a)*.21,math.sin(a)*.21,0),(math.cos(a)*.27,math.sin(a)*.27,0)],(.014,.011,.011,.014),5,'wood','#8a5b3f')
+    m.cyl(.036,.030,.05,(0,0,-.025),n=8,mat='metal',col='#d9b45a'); return m
 def lifebuoy(m):
     k=16; rs=[]
     for i in range(k+1): a=2*pi*i/k; rs.append([(math.cos(a)*(.25+.075*math.cos(b)),.075*math.sin(b),math.sin(a)*(.25+.075*math.cos(b))) for b in [j*pi/3 for j in range(6)]])
@@ -157,9 +161,19 @@ def rod():
     m=Mesh(random.Random(2)); m.cyl(0,0,0,(0,0,-.34),n=8,vs=[(0,.017),(.02,.021),(.05,.019),(.20,.015),(.23,.013)],mat='cloth',col='#d8a878',sm=.3); m.cyl(0,0,0,(0,0,-.11),n=8,vs=[(0,.013),(.06,.013)],mat='metal',col='#5a6478',caps=(0,0)); m.cyl(0,0,0,(0,0,-.05),n=8,vs=[(0,.014),(.03,.019),(.16,.017),(.22,.010)],mat='cloth',col='#d8a878',sm=.3)
     zs=[.16+i*(2.35-.16)/14 for i in range(15)]; m.loft([[((.0085-.0065*i/14)*math.cos(a),(.0085-.0065*i/14)*math.sin(a),z) for a in [k*pi/3 for k in range(6)]] for i,z in enumerate(zs)],'wood',lambda i:'#e4603a' if (i//6) in (0,4,9) else '#7c4a34',.2)
     for z,q in ((.55,.020),(.95,.017),(1.32,.014),(1.66,.012),(1.98,.010),(2.34,.008)): m.tube([(q*math.cos(a),-.012-q+q*math.sin(a),z) for a in [k*pi/3 for k in range(7)]],.0022,4,'metal','#f0e2c0')
-    m.box((.012,.05,.05),(0,-.035,-.02),mat='metal',col='#5a6478'); m.cyl(.040,.040,.05,(-.025,-.075,-.02),(0,pi/2,0),n=10,mat='metal',col='#e4603a',sm=.1); m.cyl(.030,.030,.012,(.025,-.075,-.02),(0,pi/2,0),n=10,mat='metal',col='#d9b45a'); return m
+    # spinning reel: foot on the grip, slim stem between the fingers, gear housing hanging below
+    m.box((.013,.010,.075),(0,-.018,-.02),mat='metal',col='#5a6478'); m.box((.011,.050,.016),(0,-.042,-.022),mat='metal',col='#5a6478')
+    m.loft([[(x*k,-.083+y*k,z) for x,y in ((-.013,-.024),(.013,-.024),(.019,-.004),(.013,.020),(-.013,.020),(-.019,-.004))] for z,k in ((-.062,.55),(-.050,.95),(-.022,1.05),(.004,.80))],'metal','#e4603a',.1); m.cyl(.0065,.0065,.05,(-.025,-.083,-.028),(0,pi/2,0),n=6,mat='metal',col='#d9b45a'); return m
 def reel_handle():
-    m=Mesh(random.Random(2)); m.box((.008,.012,.075),(.045,0,.02),mat='metal',col='#5a6478'); m.cyl(.011,.011,.034,(.045,0,.052),(0,pi/2,0),n=7,mat='wood',col='#fff0d0'); return m
+    """crank, turns around X through the origin"""
+    m=Mesh(random.Random(2)); m.cyl(.0075,.0075,.022,(.020,0,0),(0,pi/2,0),n=6,mat='metal',col='#d9b45a'); m.box((.007,.012,.062),(.043,0,.024),mat='metal',col='#5a6478'); m.cyl(0,0,0,(.045,0,.050),(0,pi/2,0),n=7,vs=[(0,.006),(.008,.0115),(.026,.0125),(.034,.008)],mat='wood',col='#fff0d0',sm=.2); return m
+def reel_rotor():
+    """cup with bail arms and wire, runs around the rod axis and lays the line onto the spool"""
+    m=Mesh(random.Random(2)); m.cyl(0,0,0,n=10,vs=[(0,.016),(.010,.027),(.020,.028)],mat='metal',col='#5a6478',sm=.1)
+    for s in (-1,1): m.box((.006,.014,.044),(s*.031,0,.034),mat='metal',col='#5a6478')
+    m.tube([(.033*math.cos(a),.036*math.sin(a),.054+.010*math.sin(a)) for a in [i*pi/6 for i in range(7)]],.0020,4,'metal','#f0e2c0'); m.cyl(.0055,.0055,.012,(.027,0,.054),(0,pi/2,0),n=6,mat='metal',col='#d9b45a'); return m
+def reel_spool():
+    m=Mesh(random.Random(2)); m.cyl(0,0,0,n=10,vs=[(0,.0245),(.004,.0245)],mat='metal',col='#d9b45a'); m.cyl(0,0,0,(0,0,.004),n=10,vs=[(0,.0205),(.022,.0195)],mat='cloth',col='#fff3dc',caps=(0,0),sm=.5); m.cyl(0,0,0,(0,0,.026),n=10,vs=[(0,.0240),(.005,.0240),(.009,.012),(.015,.011)],mat='metal',col='#d9b45a'); m.box((.004,.018,.006),(0,0,.043),mat='metal',col='#e4603a'); return m
 def bobber():
     m=Mesh(random.Random(2)); m.icosphere(.055,(0,0,0),2,'cloth','#ffffff',.7,jit=0); n=len(m.f)
     for i in range(n):
@@ -171,9 +185,9 @@ if __name__=='__main__':
     for i,f in enumerate(F): m=fishmesh(i); T[f[0]]=m.tris(); o=finish(m,f[0],.35,.12); o.location=(i*1.2,0,0)
     for o in bpy.data.objects: o.location=(0,0,0)
     export(R+'/public/assets/fish.glb',R+'/art/blend/fish.blend')
-    reset(); B=boat(); T['boat']=B.tris(); finish(B,'boat',.65,1.4); export(R+'/public/assets/boat.glb',R+'/art/blend/boat.blend')
+    reset(); B=boat(); T['boat']=B.tris(); finish(B,'boat',.65,1.4); K=wheel(); T['wheel']=K.tris(); finish(K,'wheel',.3,.2); export(R+'/public/assets/boat.glb',R+'/art/blend/boat.blend')
     reset()
-    for nm,mm in (('rod',rod()),('reel',reel_handle()),('bobber',bobber())): T[nm]=mm.tris(); finish(mm,nm,.3,.1)
+    for nm,mm in (('rod',rod()),('reel',reel_handle()),('rotor',reel_rotor()),('spool',reel_spool()),('bobber',bobber())): T[nm]=mm.tris(); finish(mm,nm,.3,.1)
     g=Mesh(random.Random(1)); props.gull(g); T['gull']=g.tris(); finish(g,'gull',.4,.3)
     for s,nm in ((1,'wingL'),(-1,'wingR')): w=Mesh(random.Random(1)); props.gullwing(w,s); finish(w,nm,.2,.3)
     export(R+'/public/assets/items.glb',R+'/art/blend/items.blend')

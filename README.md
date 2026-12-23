@@ -27,6 +27,8 @@ npm test           # spielt die ganze Geschichte automatisch durch (npm run dev 
 | Fischalbum | J | Y |
 | Pause | Esc | Start |
 
+Im Drill: halten zum Kurbeln, loslassen, wenn der Fisch flieht. Seitlich gegen den Pfeil lenken macht ihn müde, zurück (S) hebt die Rute und zieht kräftiger, vor (W) senkt sie und gibt nach.
+
 Auf Touchgeräten erscheinen eigene Knöpfe.
 
 ## Aufbau
@@ -39,6 +41,7 @@ Auf Touchgeräten erscheinen eigene Knöpfe.
 - `src/render/scenery.js` Boden-Splatkarte, Gras und Blumen (Alpha-Maske), projizierte Decals, Glühwürmchen.
 - `src/render/water.js` Wasser: planare Spiegelung, durchscheinender Meeresgrund mit Caustics, Schaum, Meeresleuchten bei Nacht.
 - `src/game/` Figur, Welt, Angeln, Boot, Ton, Oberfläche. Fische, Preise und Aufträge stehen in `data.js`.
+  `rig.js` stellt Gelenke, Arme, Beine, Hände und Finger; `actor.js` hält die Füße am Boden und führt Körperhaltungen; `tackle.js` ist die Rute mit Biegung, Rolle, Kurbel, Schnur und Schwimmer; `fishing.js` verbindet beides: Die rechte Hand führt die Rute, die linke findet Kurbel, Griff oder Fisch.
 - `electron/` Desktop-Hülle mit Speicherdatei und vorbereiteter Steam-Anbindung.
 
 Dreieckszahlen: `docs/triangle-counts.json`. Schritte bis Steam: `docs/STEAM.md`.
