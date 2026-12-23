@@ -119,6 +119,7 @@ def shape(m,dz,RG,A=2048,mids=()):
                 for k in V_: q=cb(k); back[k]=fa(q) if sd>0 else (lambda t:(1454-t[0],t[1]))(fa((1454-q[0],q[1])))
     for k,a,b,t in mids:   # the extra rows of the torso follow the drawn outline in front and stay straight at the armhole
         L=lambda P,Q:(P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t); s=side[k][1]; l=L(side[a][1],side[b][1]); u=min(1,max(0,(212-l[0])/40)); side[k]=(side[k][0],(l[0]+(s[0]-l[0])*u,l[1]+(s[1]-l[1])*u)); back[k]=L(back[a],back[b])
+    m.reg,m.part=reg,pt
     out=dict(side=[],sidea=[],siden=[],back=[],backa=[],backn=[])
     for f,r,p in zip(m.f,reg,pt):
         L,kd={'face':('skin',1),'hair':('hair',3)}.get(r) or (({'ear':('ear',3),'band':('band',3)}.get(r) or ('skin',1)) if p is None else ('arm' if p in ('arm','hand') else 'trunk',2)); LB='hair' if p is None else 'all'

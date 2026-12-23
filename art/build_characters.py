@@ -624,8 +624,8 @@ CFG={
  'pip':ORG(skin='#e0a883',hair='#b5552a',brow='#8d3f1f',iris='#3b7a5a',lipU='#b0604e',lipL='#c9786a',freckles=1,bulk=.94,crop=0,flat=1,leg=.92,arm=.9,nose=.75,
    top=ORG(k='shirt',c='#f4ead6',stripe='#d2432f',sleeve=.36,collar='#d2432f'),bottom=ORG(c='#4c7f86',socks='#f1e8d6'),fray='#6fa9ad',tuck=1,shoe='#3e65a0',extra='#3e65a0',hairfn=hair_pip),
 }
-HB={'arm.L':((.152,.002,1.300),(.222,.012,1.080)),'fore.L':((.222,.012,1.080),(.302,-.010,.893)),'hand.L':((.302,-.010,.893),(.326,-.014,.803)),'fing.L':((.326,-.014,.803),(.300,-.016,.700)),'thumb.L':((.292,-.034,.855),(.281,-.052,.765)),
- 'thigh.L':((.093,0,.88),(.138,-.008,.537)),'shin.L':((.138,-.008,.537),(.184,.010,.12)),'foot.L':((.184,.010,.10),(.226,-.085,.030)),'toe.L':((.226,-.085,.030),(.262,-.155,.025))}
+HB={'clav.L':((.03,.018,1.366),(.142,.026,1.341)),'arm.L':((.152,.027,1.300),(.222,.042,1.080)),'fore.L':((.222,.042,1.080),(.302,.025,.893)),'hand.L':((.302,.025,.893),(.326,.022,.803)),'fing.L':((.326,.022,.803),(.300,.020,.700)),'thumb.L':((.292,.002,.855),(.281,-.016,.765)),
+ 'thigh.L':((.093,.003,.88),(.138,.004,.537)),'shin.L':((.138,.004,.537),(.184,.008,.12)),'foot.L':((.184,.008,.10),(.226,-.085,.030)),'toe.L':((.226,-.085,.030),(.262,-.155,.025))}
 def rig(name,ob):
     ad=bpy.data.armatures.new(name+'_rig'); ao_=bpy.data.objects.new(name+'_rig',ad); bpy.context.scene.collection.objects.link(ao_)
     bpy.context.view_layer.objects.active=ao_; bpy.ops.object.mode_set(mode='EDIT')
@@ -646,22 +646,19 @@ def split_right(m,d):
     for i,f in enumerate(m.f):
         u=[(a*A,(1-b)*A) for a,b in m.uv[i]]
         if m.mat[i]=='body' and sum(m.v[k].x for k in f)<0 and all(x>=1518 or (y>=1280 and x>=768) for x,y in u): m.mat[i]='bodyR'; m.uv[i]=[((x-768)/1280,1-y/A) for x,y in u]
-def side_shape(ob,views):
-    """places in the side and back view (glTF axes) for every corner, read by the vertex shader"""
-    for k,q in views.items(): a=ob.data.attributes.new('_'+k,'FLOAT_VECTOR','CORNER'); a.data.foreach_set('vector',q)
 def build(name):
     cfg=CFG[name]; HERO[0]=cfg.get('heroine',0); reset(); d=f'{TMP}/{name}'; os.makedirs(d,exist_ok=True)
     body_tex(cfg,d+'/body.png'); face_tex(cfg,d+'/face.png')
-    m=body(cfg); h=head(cfg); m.merge(h); cfg['hairfn'](m); dz=HDZ if HERO[0] else 0
+    m=body(cfg); h=head(cfg); n0=len(m.f); m.merge(h); m.skull=(n0+h.skull[0],h.skull[1]) if HERO[0] else None; m.skin_uv,m.ring=getattr(h,'skin_uv',None),getattr(h,'ring',0); cfg['hairfn'](m); dz=HDZ if HERO[0] else 0
     names=['body','face']; ref=f'{R}/art/reference/%s_paint.png'
     if HERO[0]:
-        views=heroine.PS.shape(m,HDZ,RG,mids=MIDS); split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
+        views=heroine.PS.shape(m,HDZ,RG,mids=MIDS); m.v=heroine.fuse(m,views); heroine.facets(m,0,[i for i,q in enumerate(m.mat) if q=='hair']); split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
         heroine.hair_sheet(f'{R}/art/reference/player.png',f'{R}/art/reference/player_side_back.png',d+'/hair.png')
         for n in names:
             if os.path.exists(ref%n) and not os.environ.get('NO_REF'): project.merge(f'{d}/{n}.png',ref%n,GROUPS[n])
     if HERO[0]:
-        sh=f'{R}/public/assets/{name}_side.jpg'; heroine.PS.sheet(f'{R}/art/reference/player_side_back.png',sh,heroine.PS.expression)
-        if not os.environ.get('NO_REF'): heroine.PS.bake(m,views,d,['body','bodyR'],sh); import front; front.paint(m,heroine.uvp,d,f'{R}/art/reference/player.png',m.front); names.append('front')
+        sh=d+'/side_back.jpg'; heroine.PS.sheet(f'{R}/art/reference/player_side_back.png',sh,heroine.PS.expression)
+        if not os.environ.get('NO_REF'): heroine.PS.bake(m,views,d,['body','bodyR'],sh); heroine.straps(m,d,['body','bodyR'],HDZ); import front; front.paint(m,heroine.uvp,d,f'{R}/art/reference/player.png',m.front); names.append('front')
     if dz: m.v=[V((p.x,p.y,p.z-dz)) for p in m.v]
     for w in m.w: (w or {}).pop('_s',None); (w or {}).pop('_b',None)
     for w in m.w:
@@ -669,7 +666,7 @@ def build(name):
         t=sum(w.values())
         for k in w: w[k]/=t
     a=ao(m,.22,26,.62,floor=0,tint=(.50,.44,.62) ); tri=m.tris()
-    ob=to_object(m,name,images(names+(['hair'] if HERO[0] else []),d),a); side_shape(ob,views if HERO[0] else {}); rig(name,ob)
+    ob=to_object(m,name,images(names+(['hair'] if HERO[0] else []),d),a);  rig(name,ob)
     # measure after real triangulation
     me=ob.data; me.calc_loop_triangles(); n=len(me.loop_triangles)
     export(f'{R}/public/assets/{name}.glb',f'{R}/art/blend/{name}.blend')

@@ -21,7 +21,7 @@ def paint(m,uvp,d,ref,start):
     def mask(P,q=4):
         im=Image.new('L',(w*q,h*q)); ImageDraw.Draw(im).polygon([((300+a/5)*q,b/5*q) for a,b in P],fill=255); return np.asarray(im.resize((w,h),Image.BOX),np.float32)/255
     solid=np.abs(R-back).sum(-1)>70; solid=(box(solid.astype(np.float32),1)>.99)|(sum(mask(q) for q in (SKIN,BAND,EAR))>.9)
-    A=dict(band=mask(BAND)>.98,ear=box((mask(EAR)>.98).astype(np.float32),2)>.99,under=solid,face=solid)
+    A=dict(band=mask(BAND)>.98,ear=box((mask(EAR)>.98).astype(np.float32),2)>.99,under=solid,face=solid&(box((mask(SKIN)>.98).astype(np.float32),1)>.99))
     A['under']=solid&~(box((mask(EAR)>.02).astype(np.float32),2)>.01)   # the ear is not part of the band's inside
     orange=(R[...,0]>R[...,2]*2)&(R[...,0]>140); A['band']&=box((orange&A['band']).astype(np.float32),2)>.99
     lin,srgb_=PS.lin,PS.srgb_; c,s=math.cos(math.radians(18)),math.sin(math.radians(18))
@@ -71,7 +71,17 @@ def paint(m,uvp,d,ref,start):
     vis=g&(P[...,2]>2)&(X3[...,0]>0); near=lambda u0,v0:(lambda q:q<=np.partition(q[vis],30)[30])(np.where(vis,np.hypot(u-u0,v-v0),1e9))
     at=lambda u0,v0,ax:float(np.median(X3[...,ax][near(u0,v0)])); V_=(640,700,760); ys=[at(q,z,1) for q,z in zip((1232,1238,1242),V_)]; zs=[at(q,z,2) for q,z in zip((1232,1238,1242),V_)]; low=zs[2]-(zs[1]-zs[2])*1.2
     edge=np.interp(X3[...,2],zs[::-1],ys[::-1]); dk=np.clip((X3[...,1]-edge)/.0015,0,1)*np.clip((X3[...,2]-low)/.0015,0,1)*g*(np.abs(X3[...,0])>.05); old=old*(1-dk[...,None])+lit(np.broadcast_to(hair,new.shape),N1)*dk[...,None]
-    out=old*(1-a[...,None])+new*a[...,None]; f=fill(out*g[...,None],g.astype(np.float32),(1,2,4,8)); Image.fromarray(np.where(g[...,None],out,np.where(f.sum(-1,keepdims=True)>0,f,T)).clip(0,255).astype(np.uint8)).save(d+'/face.png')
+    out=old*(1-a[...,None])+new*a[...,None]
+    # sideburn on her left: one clean shape with a straight lower end, plain cheek below it
+    X_,Y_,Z_=X3[...,0],X3[...,1],X3[...,2]; hr=lit(np.broadcast_to(hair,new.shape),N1); lf=g*np.clip((X_-.050)/.004,0,1); q=g&(X_>.05)&(np.abs(Z_-low+.026)<.006)&(Y_>edge-.012)&(Y_<edge+.004); ck=np.median(out[q],0) if q.sum()>20 else None; print('cheek',int(q.sum()),ck)
+    pu,pv=P[...,0],P[...,1]; Ey=[-.034,-.039,-.026,-.022]; Ez=[1.618,1.5956,1.571,1.5446]; low=Ez[3]; e2=np.interp(Z_,Ez[::-1],Ey[::-1]); 
+    if ck is not None: k=lf*np.clip((Y_-Ey[3]+.006)/.004,0,1)*np.clip((low-Z_)/.0012,0,1)*np.clip((Z_-low+.034)/.014,0,1); out=out*(1-k[...,None])+ck*k[...,None]
+    # forehead: skin runs up to the band, only the drawn strip beside the bang is hair
+    zone=g&(X_>.0)&((pv<121)|(X_>.05))&(Z_>Ez[1]-.004)&(Y_<np.interp(Z_,Ez[::-1],Ey[::-1])+.05); dark=zone&((out.max(-1)<82)|((out[...,0]>out[...,2]*2.9)&(pv<112))|((pv<101)&(pu>506))); clean=zone&~(box(dark.astype(np.float32),5)>.001); base=fill(out*clean[...,None],clean.astype(np.float32),(4,8,16,32,64)); dk2=box(dark.astype(np.float32),4)>.001
+    out=np.where((zone&dk2)[...,None],base,out)
+    k=(X_>-.03)*g*np.clip((514.5-pu)/.4,0,1)*np.clip((np.interp(pu,[440,458.6,472.9,514.3],[95.3,95,94.7,89.3])-pv)/.3,0,1); out=out*(1-k[...,None])+hr*k[...,None]
+    k=lf*np.clip((Y_-e2)/.0012,0,1)*np.clip((Z_-Ez[3])/.0012,0,1)*np.clip((Ez[0]-Z_)/.0012,0,1); out=out*(1-k[...,None])+hr*k[...,None]
+    f=fill(out*g[...,None],g.astype(np.float32),(1,2,4,8)); Image.fromarray(np.where(g[...,None],out,np.where(f.sum(-1,keepdims=True)>0,f,T)).clip(0,255).astype(np.uint8)).save(d+'/face.png')
 def raster(O,U,A):
     """spread the corner values A over the polygon U"""
     for t in range(1,len(U)-1):

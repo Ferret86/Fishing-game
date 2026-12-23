@@ -6,7 +6,7 @@ const r = new THREE.WebGLRenderer({ antialias: !q.has('noaa'), preserveDrawingBu
 const sc = new THREE.Scene(), BG = new THREE.Color('#55657c'); sc.background = BG;
 const sun = new THREE.DirectionalLight('#fff0dc', 1.75); sun.castShadow = q.has('shadow'); sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 14; sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: .1, far: 14 });
 sun.position.set(-2.2, 6.4, 4.2); sun.target.position.set(0, .9, 0); sc.add(sun, sun.target, new THREE.HemisphereLight('#dfe4f2', '#8d8078', 1.85));
-const g = (await new GLTFLoader().loadAsync('/assets/player.glb?' + Date.now())).scene; PaintedMaterial.adopt(g); const meshes = []; g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) meshes.push(o); }); sc.add(g); g.updateMatrixWorld(true); const turnHead = q.has('noside') ? () => 0 : PaintedMaterial.turnable(g, await new THREE.TextureLoader().loadAsync('/assets/player_side.jpg?' + Date.now()));
+const g = (await new GLTFLoader().loadAsync('/assets/player.glb?' + Date.now())).scene; PaintedMaterial.adopt(g); const meshes = []; g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) meshes.push(o); }); sc.add(g); g.updateMatrixWorld(true);
 const B = (n) => g.getObjectByName(n), bones = []; g.traverse((o) => { if (o.isBone) bones.push([o, o.position.clone(), o.quaternion.clone()]); }); const REST = B('head').getWorldQuaternion(new Q4()), X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
 const cam = new THREE.PerspectiveCamera(22, 1024 / 1536, .1, 50), D = 768 * .00118 / Math.tan(11 * D2); cam.position.set(0, .87, D); cam.lookAt(0, .845, 0); cam.updateMatrixWorld();
 // ?view=side / ?view=back: the second sheet (her left side and her back, drawn without perspective)
@@ -22,7 +22,7 @@ export function pose(p) {
   for (const n of ORDER) { const v = (k) => p[n + '.' + k] || 0; if (v('x') || v('z')) move(n, new V3(v('x'), v('z'), 0)); if (v('rx')) turn(n, X, v('rx')); if (v('ry')) turn(n, Y, v('ry')); if (v('rz')) turn(n, Z, v('rz')); }
   const hd = B('head'), P = hd.parent.getWorldQuaternion(new Q4()); hd.quaternion.copy(P.invert().multiply(new Q4().setFromAxisAngle(Y, HEAD * D2)).multiply(REST)); if (!VIEW) hd.position.copy(hd.parent.worldToLocal(new V3(-.0229 + .006 * Math.sin(18 * D2), 1.455, -.006))); g.updateMatrixWorld(true);
 }
-if (VIEW && !q.has('noside')) pose({}); else if (VIEW) pose(STANCES[VIEW]); else if (!q.has('rest')) pose(STANCE); turnHead(CAM); r.render(sc, CAM);
+if (VIEW) pose(q.has('stance') ? STANCES[VIEW] : {}); else if (!q.has('rest')) pose(STANCE); r.render(sc, CAM);
 const img = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = u; });
 const pixels = (i, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
 const lin = (v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), srgb = (v) => (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055);

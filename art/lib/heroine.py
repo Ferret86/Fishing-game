@@ -88,7 +88,11 @@ def head(fuv,crown=True):
     def scalp(f): c=sum((vs[k] for k in f),V())/len(f); return (c.x<-.045 and c.z>1.60) or (c.z>1.605 and c.y>(.008 if c.x>.055 and c.z<1.63 else -.010)) or (c.z>1.566 and c.y>.024) or (c.z>1.468 and c.y>.034)
     bf=BVHTree.FromPolygons(vs,fs); side=PS.head(full,lambda U,V_:bf.ray_cast(EYE,ray(U,V_))[0],DZ,N)
     w=[PS.tag({'head':1},p.x,q) for p,q in zip(vs,side)]
-    m.add(vs,[f for f in fs if not scalp(f)],'face',fuv,'#ffffff',.72,w); m.add(vs,[f for f in fs if scalp(f)],'body',lambda p,n,i:(.10+p.x*.2,1-(1400+(1.76-p.z)*600)/2048),'#d8d4dc',.34,w); return m
+    first=len(m.f); m.add(vs,fs,'face',fuv,'#ffffff',.72,w); m.skull=(first,len(fs)); m.ring=N; m.skin_uv=[list(u) for u in m.uv[first:]]
+    hairy(m,[first+i for i,f in enumerate(fs) if scalp(f)]); return m
+def hairy(m,faces):
+    """these planes of the skull lie under the hair"""
+    for i in faces: m.mat[i]='body'; m.uv[i]=[(.10+m.v[k].x*.2,1-(1400+(1.76-m.v[k].z)*600)/2048) for k in m.f[i]]; m.col[i]=srgb('#d8d4dc'); m.sm[i]=.34
 def poly(m,vs,fs,mat,uv,col,sm,w,inside):
     """closed facet body: every face is turned to look away from `inside`"""
     P=[V(p) for p in vs]; o=[]
@@ -145,18 +149,18 @@ def hair_sheet(front,sides,path):
         ok=(mx<66)&(a[...,0]<a[...,2]*1.5+6)&(a[...,2]<a[...,0]*1.35+4); ok=project.box(ok.astype(np.float32),4)>.985; s=np.s_[Y*K:(Y+h)*K,X*K:(X+w)*K]; known[s]=ok
         f=project.fill(a*ok[...,None],ok.astype(np.float32),(2,4,8,16,32,64,128)); f[f.max(-1)<8]=(34,31,34); out[s]=f
     l=((out/255+.055)/1.055)**2.4*3.0; l=np.clip(l,0,1); out=(1.055*l**(1/2.4)-.055)*255; Image.fromarray(out.clip(0,255).astype(np.uint8)).save(path)
-def facets(m,first):
+def facets(m,first,only=None):
     S_=V((-2.2,5.5,4.2)).normalized()
     see=dict(front=lambda n:V((n.x*_c+n.y*_s,n.z,n.x*_s-n.y*_c)),side=lambda n:V((n.y,n.z,abs(n.x))),back=lambda n:V((-n.x,n.z,n.y)))
     def at(v,p):
         if v=='front': u,w=uvp(p); a,b=300+u/5,w/5
         else: a,b=(252+p.y/MPP if v=='side' else 727-p.x/MPP),1368-(p.z-DZ)/MPP
         X,Y,w,h,x,y=SHEET[v]; return ((X+min(max(a-x,1),w-1))/SW,1-(Y+min(max(b-y,1),h-1))/SH)
-    for i in range(first,len(m.f)):
+    for i in only or range(first,len(m.f)):
         P=[m.v[k] for k in m.f[i]]; n=fnormal(P).normalized(); q={v:f(n) for v,f in see.items()}; sc={v:q[v].z for v in q}
         if n.x<0: sc['side']-=.35
-        v=max(sc,key=sc.get); L=1.75*max(0,q[v].dot(S_))+1.85*(.52+.18*(1+q[v].y)); g=min(1,.95/L); m.mat[i]='hair'; m.uv[i]=[at(v,p) for p in P]; m.col[i]=(g,g,g)
-        if v=='side' and n.x<0: m.uv[i]=[(424/SW,1-404/SH)]*len(P); g=min(1,g*(1.02+.06*((i*37)%4))); m.col[i]=(g,g,g)   # no drawing shows her right side: plain facets
+        v=max(sc,key=sc.get); plain=only is not None and (v!='front' or sc['front']<.45); L=1.75*max(0,q[v].dot(S_))+1.85*(.52+.18*(1+q[v].y)); g=min(1,.95/L); m.mat[i]='hair'; m.uv[i]=[at(v,p) for p in P]; m.col[i]=(g,g,g)
+        if plain or v=='side' and n.x<0: m.uv[i]=[(424/SW,1-404/SH)]*len(P); g=min(1,g*(.84+.11*((i*37)%4))); m.col[i]=(g,g,g)   # beyond the front drawing the hair is plain facets
 def hull(m,uvr,front,free,light=(-.1,.35,.85),b2=None,ax=None):
     """broad faceted hair mass: front = (U,V,y) on the front drawing, free = (x,y,z) measured in the side and back drawing"""
     import bmesh
@@ -212,7 +216,7 @@ def hair(m,uvr,backlock):
     # long lock hanging behind the cheek
     lock(m,uvr,[(272,860,-.060),(420,640,-.075),(600,700,-.040),(640,1000,-.014),(612,1138,.000),(463,1330,-.006),(270,998,-.050)],[(458,1000,-.072)],
          [(i,(i+1)%7,7) for i in range(7)],[(-.100,.030,1.54)],'hair2',[(5,1),(6,.5),(7,.4),(4,.5)])
-    facets(m,first); back={}
+    facets(m,first); back={}; m.pieces={k:(a,b) for (k,a),b in zip(n0,[q[1] for q in n0[1:]]+[len(m.v)])}
     for (k,a),b in zip(n0,[q[1] for q in n0[1:]]+[len(m.v)]):
         for i in range(a,b): m.w[i]=PS.tag(m.w[i],m.v[i].x,PS.HAIR.get(k,{}).get(i-a) or PS.cur(m.v[i],DZ))
         for i,q in PS.BHAIR.get(k,{}).items(): back[a+i]=q
@@ -279,3 +283,97 @@ def face(c,cfg,mode,fuv,shade,mix):
     P([(1014,1066),(1042,1086),(1026,1078)],shade(sk,-.62),.8,1.5)
     # shaved hairline: strip under the band, angular sideburn
     hc=cfg['hair']; P([(838,474),(895,469),(1072,446),(1178,522),(1186,626),(1236,704),(1248,886),(1266,886),(1330,760),(1330,500),(1150,300),(838,200)],hc,1,1.2)
+
+def fuse(m,views):
+    """one solid shape from three drawings: width and height come from the front view, depth from the side view, the back of the hair from the back view"""
+    import numpy as np; from PIL import Image,ImageDraw
+    S=np.array(views['side']).reshape(-1,3); B=np.array(views['back']).reshape(-1,3); j=0; Y={}; X={}; kind={}; ZS={}
+    for f,r,p in zip(m.f,m.reg,m.part):
+        for k in f: Y[k]=-S[j][2]; X[k]=V((B[j][0],Y[k],B[j][1]+DZ)); kind[k]='body' if p else r; ZS[k]=S[j][1]+DZ; j+=1
+    # hair corners inside the outline of the front drawing are free to follow the back drawing
+    im=Image.new('L',(500,400)); d=ImageDraw.Draw(im); at=lambda p:(lambda q:(q[0]/5+100,q[1]/5+20))(uvp(p))
+    for f,p in zip(m.f,m.part):
+        if not p: d.polygon([at(m.v[k]) for k in f],fill=255)
+    a=np.asarray(im)>0; inner=a.copy()
+    for _ in range(5): inner[1:-1,1:-1]&=inner[:-2,1:-1]&inner[2:,1:-1]&inner[1:-1,:-2]&inner[1:-1,2:]
+    b0=min(k for k in kind if kind[k]=='band')   # the two rings behind her head's far side keep their own depth
+    for r in (0,1):
+        for t in range(6): Y[b0+6*r+t]=m.v[b0+6*r+t].y+Y[b0+12+t]-m.v[b0+12+t].y
+    out=[V(p) for p in m.v]; v0=min(k for i in range(m.skull[0],sum(m.skull)) for k in m.f[i])
+    for k,p in enumerate(m.v):
+        if k not in Y: continue
+        if kind[k]=='body': out[k]=V((p.x,Y[k],p.z)); continue
+        out[k]=py(*uvp(p),Y[k])
+        if v0<=k<v0+m.ring: out[k]=V((p.x,Y[k],ZS[k]))   # under the chin only the side view shows the height
+        if kind[k]=='hair':
+            x,y=(int(round(q)) for q in at(p)); free=0<=x<500 and 0<=y<400 and inner[y,x]; out[k]=out[k].lerp(X[k],sstep(.03,.09,Y[k])*(1 if free else 0))
+    m.v=out; F=lambda t:[i for i in range(len(m.f)) if t(m.reg[i],m.part[i])]
+    skull=F(lambda r,p:not p and r in('face','scalp','hair_','body')); band=F(lambda r,p:r=='band'); short=F(lambda r,p:p=='shorts')
+    tuck(m,skull,band,.0035); tuck(m,F(lambda r,p:p=='leg'),short,.005); tuck(m,F(lambda r,p:p=='torso'),short,.004)
+    # hair sweeps: behind the drawn facets lies a closed body made of the same corners
+    drop([m,'H5']); drop([m,'H6']); H=m.gone
+    crown=solid(m,['L7'],H['H5'],.005); crown+=solid(m,['L9'],H['H6'],.005); solid(m,['L8'],[],.004,.030)
+    o={n:m.pieces[n][0] for n in ('L7','L8','L9')}; solid(m,[],[],.010,.02,[o['L8']+i for i in (0,8,7)]+[o['L9']+i for i in (1,2,3)]+[o['L7']+i for i in (6,7,8)])   # closes the joint of the three sweeps
+    a,b=m.pieces['H4']; c=sum((m.v[k] for k in range(a,b)),V())/(b-a)   # the filling under the sweeps keeps below them
+    for k in range(a,b):
+        if m.v[k].z>1.6+DZ: m.v[k]=m.v[k].lerp(c,.45)
+    # skin ends under the hairband and behind the ear
+    a,n=m.skull; mid=[(lerp(p[0],q[0],.3),lerp(p[1],q[1],.3)) for p,q in zip(PS.BF,PS.BB)]; hid=[]
+    for i in range(a,a+n):
+        c=sum((m.v[k] for k in m.f[i]),V())/3; x,y=PS.cur(c,DZ); m.mat[i]='face'; m.uv[i]=m.skin_uv[i-a]; m.col[i]=(1,1,1); m.sm[i]=.72
+        lim=[(lambda u,v:u>=np.interp(v,[q[1] for q in PS.BF],[q[0] for q in PS.BF])+4 or v<140)(*PS.cur(m.v[k],DZ)) for k in m.f[i]]; hidden=y>=246 or all(lim)
+        if hidden and ((c.x<-.045 and c.z>1.60) or y<150 or x>(np.interp(y,[q[1] for q in mid],[q[0] for q in mid]) if y<246 else 287)): hid.append(i)
+    hairy(m,hid); return m.v
+def drop(a):
+    m,name=a; lo,hi=m.pieces[name]; keep=[i for i,f in enumerate(m.f) if not lo<=f[0]<hi]; m.gone=getattr(m,'gone',{}); m.gone[name]=list(range(lo,hi))
+    for q in ('f','uv','mat','col','sm','noao','reg','part'): L=getattr(m,q); setattr(m,q,[L[i] for i in keep])
+def solid(m,names,extra,off,thick=0,src=()):
+    """closed body behind the facets of a lock: its corners a little further from the viewer of the front drawing, and the corners behind them"""
+    import bmesh
+    src=[k for n in names for k in range(*m.pieces[n])]+list(src); pts=[(m.v[k]+(m.v[k]-EYE).normalized()*off,k) for k in src]+[(V(m.v[k]),k) for k in extra]
+    if thick: pts+=[(m.v[k]+(V((0,.03,m.v[k].z-.004))-m.v[k]).normalized()*thick,k) for k in src]
+    bm=bmesh.new(); [bm.verts.new(p) for p,k in pts]; bmesh.ops.convex_hull(bm,input=list(bm.verts)); bm.verts.index_update(); base=len(m.v); c=sum((p for p,k in pts),V())/len(pts)
+    for p,k in pts: m.v.append(V(p)); m.w.append(dict(m.w[k]))
+    for f in bm.faces:
+        q=[base+v.index for v in f.verts]; P=[m.v[k] for k in q]
+        if fnormal(P).dot(sum(P,V())/len(P)-c)<0: q=q[::-1]
+        m.f.append(q); m.uv.append([(0,0)]*len(q)); m.mat.append('hair'); m.col.append((1,1,1)); m.sm.append(0); m.noao.append(False); m.reg.append('hair'); m.part.append(None)
+    n=len(bm.faces); bm.free(); return list(range(len(m.f)-n,len(m.f)))
+def tuck(m,inner,outer,gap,rounds=60):
+    """press the hidden layer back until it lies under the visible one"""
+    if not inner or not outer: print('tuck: nothing',len(inner),len(outer)); return
+    pts=[]
+    for i in outer:
+        f=m.f[i]
+        for t in range(1,len(f)-1):
+            a,b,c=(m.v[k] for k in (f[0],f[t],f[t+1])); n=max(1,min(8,int(max((a-b).length,(b-c).length,(c-a).length)/.006)))
+            pts+=[a+(b-a)*(u/n)+(c-a)*(w/n) for u in range(n+1) for w in range(n+1-u)]
+    tri=[(f[0],f[t],f[t+1]) for f in (m.f[i] for i in inner) for t in range(1,len(f)-1)]; tot=0
+    for r in range(rounds):
+        bv=BVHTree.FromPolygons(m.v,tri); push={}
+        for p in pts:
+            q,n,i,d=bv.find_nearest(p,.05)
+            if q is None: continue
+            h=(p-q).dot(n)
+            if h>=gap or abs(h)<d*.8: continue
+            T=tri[i]; w=[1/((m.v[k]-q).length+.003) for k in T]; W=sum(w)
+            for k,x in zip(T,w): v=-n*min(.004,(gap-h))*min(1,x/W*1.6); push[k]=v if k not in push or v.length>push[k].length else push[k]
+        if not push: break
+        for k,v in push.items(): m.v[k]=m.v[k]+v
+    print('tuck',len(inner),len(outer),'rounds',r+1,'left',len(push))
+def straps(m,d,names,dz):
+    """the straps run over the shoulder in one piece: painted by place on the finished body, not by chart"""
+    import project,front; from PIL import Image
+    n='body'; T=np.asarray(Image.open(f'{d}/{n}.png').convert('RGB'),np.float32)[:800,:1520].copy(); full=np.asarray(Image.open(f'{d}/{n}.png').convert('RGB')).copy(); X=np.zeros((*T.shape[:2],3),np.float32); H,W=full.shape[:2]
+    for i,f in enumerate(m.f):
+        if m.mat[i]==n and m.reg[i] in ('torsoF','torsoB') and max(m.v[k].z for k in f)-dz>1.30: front.raster(X,[(a*W,(1-b)*H) for a,b in m.uv[i]],[np.array(tuple(m.v[k])) for k in f])
+    g=X[...,2]>0; x,y,z=X[...,0],X[...,1],X[...,2]-dz; blue=T[...,2]>T[...,0]*1.05; Z0,Z1=1.335,1.347; ends={}
+    for sd in (1,-1):
+        for fr in (1,0):
+            w=g&(np.abs(z-1.332)<.004)&(x*sd>.03)&(x*sd<.125)&((y<.02) if fr else (y>.03)); b=w&blue; u=np.abs(x[b]); ys=float(np.median(y[b])); w&=~blue; w=project.box(w.astype(np.float32),2)>.3
+            ends[sd,fr]=(ys,float(np.percentile(u,1)),float(np.percentile(u,99)),np.median(T[b],0),np.median(T[g&(np.abs(z-1.332)<.006)&~blue&(x*sd>.0)&(x*sd<.05)&((y<.02) if fr else (y>.03))],0)); print('strap',sd,fr,[round(q,3) for q in ends[sd,fr][:3]])
+    out=T.copy()
+    for sd in (1,-1):
+        (ya,ia,oa,ca,ka),(yb,ib,ob,cb,kb)=ends[sd,1],ends[sd,0]; t=np.clip((y-ya)/(yb-ya),0,1); s=(t*t*(3-2*t))[...,None]; e=np.minimum(np.abs(x)-(ia+(ib-ia)*t),(oa+(ob-oa)*t)-np.abs(x)); c=np.clip(e/.0012+.5,0,1)[...,None]
+        P=(ka*(1-s)+kb*s)*(1-c)+(ca*(1-s)+cb*s)*c; a=(np.clip((z-Z0)/(Z1-Z0),0,1)*g*(x*sd>=0))[...,None]; out=out*(1-a)+P*a
+    near=project.fill(out*g[...,None],g.astype(np.float32),(1,2,4)); edge=~g&(project.box(g.astype(np.float32),3)>0); out=np.where(edge[...,None],near,out); full[:800,:1520]=out.clip(0,255).astype(np.uint8); Image.fromarray(full).save(f'{d}/{n}.png')
