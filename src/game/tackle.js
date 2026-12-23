@@ -43,6 +43,8 @@ export class Tackle {
 const _a = new V(), _b = new V(), _c = new V(); void Q; void up; void DOWN;
 /** let a fish model bend: call own() once, then wiggle() every frame. flat: beats up and down, like a flounder */
 export function own(g) { g.traverse((o) => { if (o.isMesh) { o.geometry = o.geometry.clone(); o.userData.p0 = o.geometry.attributes.position.array.slice(); o.frustumCulled = false; } }); return g; }
+/** sideways bend of a fish of length L at u (0 nose … 1 tail) */
+export const bendAt = (L, u, phase, amp, waves = 1) => L * amp * (.18 + u * u) * Math.sin(phase - u * 4.2 * waves) * .30;
 export function wiggle(g, phase, amp, { flat = false, waves = 1, curl = 0 } = {}) {
-  const c = g.children[0], L = c.userData.L, z1 = c.userData.c.z + L / 2; g.traverse((o) => { if (!o.isMesh || !o.userData.p0) return; const P = o.geometry.attributes.position, p0 = o.userData.p0; for (let i = 0; i < P.count; i++) { const z = p0[i * 3 + 2], u = clamp((z1 - z) / L, 0, 1), d = L * (amp * (.18 + u * u) * Math.sin(phase - u * 4.2 * waves) * .30 + curl * u * u * .35); P.array[i * 3] = p0[i * 3] + (flat ? 0 : d); P.array[i * 3 + 1] = p0[i * 3 + 1] + (flat ? d : 0); } P.needsUpdate = true; });
+  const c = g.children[0], L = c.userData.L, z1 = c.userData.c.z + L / 2; g.traverse((o) => { if (!o.isMesh || !o.userData.p0) return; const P = o.geometry.attributes.position, p0 = o.userData.p0; for (let i = 0; i < P.count; i++) { const z = p0[i * 3 + 2], u = clamp((z1 - z) / L, 0, 1), d = bendAt(L, u, phase, amp, waves) + L * curl * u * u * .35; P.array[i * 3] = p0[i * 3] + (flat ? 0 : d); P.array[i * 3 + 1] = p0[i * 3 + 1] + (flat ? d : 0); } P.needsUpdate = true; });
 }
