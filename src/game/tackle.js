@@ -41,10 +41,15 @@ export class Tackle {
   }
 }
 const _a = new V(), _b = new V(), _c = new V(); void Q; void up; void DOWN;
-/** let a fish model bend: call own() once, then wiggle() every frame. flat: beats up and down, like a flounder */
-export function own(g) { g.traverse((o) => { if (o.isMesh) { o.geometry = o.geometry.clone(); o.userData.p0 = o.geometry.attributes.position.array.slice(); o.frustumCulled = false; } }); return g; }
-/** sideways bend of a fish of length L at u (0 nose … 1 tail) */
-export const bendAt = (L, u, phase, amp, waves = 1) => L * amp * (.18 + u * u) * Math.sin(phase - u * 4.2 * waves) * .30;
-export function wiggle(g, phase, amp, { flat = false, waves = 1, curl = 0 } = {}) {
-  const c = g.children[0], L = c.userData.L, z1 = c.userData.c.z + L / 2; g.traverse((o) => { if (!o.isMesh || !o.userData.p0) return; const P = o.geometry.attributes.position, p0 = o.userData.p0; for (let i = 0; i < P.count; i++) { const z = p0[i * 3 + 2], u = clamp((z1 - z) / L, 0, 1), d = bendAt(L, u, phase, amp, waves) + L * curl * u * u * .35; P.array[i * 3] = p0[i * 3] + (flat ? 0 : d); P.array[i * 3 + 1] = p0[i * 3 + 1] + (flat ? d : 0); } P.needsUpdate = true; });
+/** let a fish model bend: call own() once, then wiggle() every frame. The models carry what moves by itself in _rig:
+ *  x breast fins, y lower jaw, z loose ends (whiskers, arms, weed). gape opens the mouth, flap spreads the fins,
+ *  droop: out of the water loose ends hang down. */
+export function own(g) { g.traverse((o) => { if (o.isMesh) { o.geometry = o.geometry.clone(); o.userData.p0 = o.geometry.attributes.position.array.slice(); o.userData.rig = o.geometry.attributes._rig?.array; o.frustumCulled = false; } }); return g; }
+/** how each body swims: [strength, waves along the body]; the flounder beats up and down instead of sideways */
+const SWIM = { eel: [1, 1.8], squid: [.35, .7], puffer: [.6, .8], moonfish: [.7, .8], tuna: [.8, .8], swordfish: [.8, .8], boot: [0, 1], flounder: [.8, 1.3] };
+export const FLAT = (g) => g.children[0].name === 'flounder';
+/** sideways bend of fish c (its length L) at u (0 nose … 1 tail) */
+export const bendAt = (c, u, phase, amp) => { const [k, w] = SWIM[c.name] || [1, 1]; return c.userData.L * amp * k * (.18 + u * u) * Math.sin(phase - u * 4.2 * w) * .30; };
+export function wiggle(g, phase, amp, { gape = .5 + .5 * Math.sin(phase * .31), flap = 1, droop = 0 } = {}) {
+  const c = g.children[0], L = c.userData.L, z1 = c.userData.c.z + L / 2, flat = FLAT(g), fl = flap * (.16 + .30 * Math.sin(phase * .55)), jw = gape * .06, wv = Math.sin(phase * .8) * .25 - droop; g.traverse((o) => { if (!o.isMesh || !o.userData.p0) return; const P = o.geometry.attributes.position, p0 = o.userData.p0; for (let i = 0; i < P.count; i++) { const z = p0[i * 3 + 2], u = clamp((z1 - z) / L, 0, 1), d = bendAt(c, u, phase, amp), r = o.userData.rig, j = i * 3, s = r ? r[j + 2] : 0; P.array[j] = p0[j] + (flat ? 0 : d) + (r ? r[j] * fl + s * Math.sin(phase * .8 + z * 9) * .5 : 0); P.array[j + 1] = p0[j + 1] + (flat ? d : 0) + (r ? s * (wv + Math.cos(phase * .67 + z * 7) * .3) - r[j + 1] * jw : 0); } P.needsUpdate = true; });
 }
