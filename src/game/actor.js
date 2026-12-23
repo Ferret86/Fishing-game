@@ -4,8 +4,8 @@ export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math
 /** A villager or the player: procedural walk/run/idle/sit/talk/fish/carry poses, blinking, gaze. */
 export class Actor {
   constructor(gltf, faces = {}, scale = 1) {
-    this.o = new THREE.Group(); this.m = gltf.scene; this.o.add(this.m); PaintedMaterial.adopt(this.m, { body: { wrap: .3 }, bodyR: { wrap: .3 }, face: { wrap: .42 }, front: { wrap: .42 } }); this.m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; const l = [].concat(o.material); for (const m of l) if (m.name === 'face') this.face = m; } });
-    this.rig = new Rig(this.m); this.o.scale.setScalar(scale); this.faces = { base: this.face?.map, ...faces }; this.t = Math.random() * 9; this.phase = 0; this.speed = 0; this.yaw = 0; this.mode = 'idle'; this.blinkT = 2; this.look = null; this.lx = this.ly = 0; this.air = 0; this.hands = { L: new V(), R: new V(), w: 0, wl: 0, W: 0, Wl: 0, set: false }; this.talk = 0; this.step = null; this.happy = false; this.tilt = 0; this.pose = {};
+    this.o = new THREE.Group(); this.m = gltf.scene; this.o.add(this.m); PaintedMaterial.adopt(this.m, { body: { wrap: .3 }, bodyR: { wrap: .3 }, face: { wrap: .42 }, front: { wrap: .42 }, blonde_body: { wrap: .3 }, blonde_face: { wrap: .42 } }); this.m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; const l = [].concat(o.material); for (const m of l) if (/(^|_)face$/.test(m.name)) this.face = m; } });
+    this.rig = new Rig(this.m); this.o.scale.setScalar(scale); this.faces = { base: this.face?.map, ...faces }; this.t = Math.random() * 9; this.phase = 0; this.speed = 0; this.yaw = 0; this.mode = 'idle'; this.blinkT = 2; this.look = null; this.lx = this.ly = 0; this.air = 0; this.hands = { L: new V(), R: new V(), w: 0, wl: 0, W: 0, Wl: 0, set: false }; this.talk = 0; this.step = null; this.happy = false; this.tilt = 0; this.wide = 0; this.pose = {};
     const ra = this.rig.rest, A = ra.armL.wp, B = ra.foreL.wp, C = ra.handL.wp; this.az = -(Math.atan2(B.x - A.x, A.y - B.y) - .17); this.fz = -(Math.atan2(C.x - B.x, B.y - C.y) - Math.atan2(B.x - A.x, A.y - B.y)) - .04;
     if (scale < .9) this.rig.b.head.scale.setScalar(1.24);
   }
@@ -13,7 +13,7 @@ export class Actor {
   update(dt, cam) {
     const r = this.rig, t = (this.t += dt), sp = this.speed, wk = clamp(sp / 1.2, 0, 1), rn = clamp((sp - 2.4) / 1.8, 0, 1); r.clear();
     // relaxed arms out of the A-pose
-    r.both('arm', .04, 0, this.az); r.both('fore', -.22, 0, this.fz); r.both('fing', .02, 0, -.35); r.both('thumb', -.1, 0, -.15);
+    r.both('arm', .04, 0, this.az + this.wide * .09); r.both('fore', -.22, 0, this.fz); r.both('fing', .02, 0, -.35); r.both('thumb', -.1, 0, -.15);
     const br = sin(t * 1.7); r.add('chest', .012 * br); r.both('clav', 0, 0, .015 * br); r.add('hair1', .02 * sin(t * 1.3), 0, .03 * sin(t * .9)); r.add('hair2', .03 * sin(t * 1.5), 0, .05 * sin(t * 1.1));
     if (this.mode === 'sit') { r.both('thigh', -1.45, .10, .05); r.both('shin', 1.35 + .10 * sin(t * 1.4)); r.both('foot', .1); r.add('spine', .06); r.both('arm', -.35, 0, .02); r.both('fore', -.75, 0, -.25); r.hipT.y = -.42 / 1; }
     else {
@@ -33,7 +33,7 @@ export class Actor {
     this.m.position.y = 0; this.o.updateMatrixWorld(true); r.apply(1 - Math.exp(-dt * 16));
     // keep the lower foot planted
     if (this.mode !== 'sit') { const s = this.o.scale.y, y0 = this.o.position.y; let m = 9; for (const n of ['toeL', 'toeR', 'footL', 'footR']) m = Math.min(m, (r.pos(n, _v).y - y0) / s - r.rest[n].wp.y); this.m.position.y = -m + .03 * rn * Math.abs(sin(this.phase + .5)); this.m.updateMatrixWorld(true); }
-    const h = this.hands; h.w = damp(h.w, h.W, 11, dt); h.wl = damp(h.wl, h.Wl, 11, dt); if (h.w > .003 || h.wl > .003) { const y = this.o.rotation.y, side = (s) => new V(s * .55, -.8, -.35).applyAxisAngle(up, y).normalize(); r.reach('R', this.o.localToWorld(_v.copy(h.R)).clone(), side(-1), h.w); r.reach('L', this.o.localToWorld(_v.copy(h.L)).clone(), side(1), h.wl); }
+    const h = this.hands; h.w = damp(h.w, h.W, 11, dt); h.wl = damp(h.wl, h.Wl, 11, dt); if (h.w > .003 || h.wl > .003) { const y = this.o.rotation.y, g = this.mode === 'fish' ? this.wide : 0, side = (s) => new V(s * (.55 + .9 * g), -.8 + .25 * g, -.35 + .35 * g).applyAxisAngle(up, y).normalize(); r.reach('R', this.o.localToWorld(_v.copy(h.R).setZ(h.R.z + .07 * g)).clone(), side(-1), h.w); r.reach('L', this.o.localToWorld(_v.copy(h.L).setZ(h.L.z + .07 * g)).clone(), side(1), h.wl); }
     this.blinkT -= dt; if (this.blinkT < -.13) this.blinkT = 1.8 + Math.random() * 3.6; this.setFace(this.blinkT < 0 && !this.happy ? 'blink' : this.happy ? 'happy' : 'base');
   }
   grip(S, o = new V()) { const r = this.rig; r.pos('fing' + S, o); r.pos('hand' + S, _v); return o.lerp(_v, .22); }

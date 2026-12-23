@@ -39,3 +39,4 @@ kbd{font:600 .86em Fredoka,sans-serif;background:var(--paper);color:var(--ink);p
 @media (max-width:760px){:root{--f:13.5px}.title{max-width:62vw}.catch{width:min(21em,50vw);padding:1em 1.2em}.catch h2{font-size:1.6em}#quest{max-width:14em}}
 @media (max-aspect-ratio:3/4){#touch .tm{right:auto;left:1em;top:6.1em}#touch .tj{left:5.3em;top:7.3em;height:3.4em}.touch #tip{bottom:25vh;max-width:84vw}.touch #fight{top:22%}.title{top:auto;bottom:5vh;transform:none;max-width:90vw}.catch{top:auto;bottom:4vh;right:5vw;left:5vw;width:auto;transform:none}.set{grid-template-columns:1fr 8em}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-height:460px) and (min-aspect-ratio:1/1){.title h1{font-size:min(8vw,3.6em)}.title nav{display:grid;grid-template-columns:auto auto;gap:.6em .7em;width:max-content}.title .btn{font-size:1em;min-width:9.6em}}
