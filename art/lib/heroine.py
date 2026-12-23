@@ -41,12 +41,12 @@ ROWS=[[(0,-.0755,1328),(.009,-.0755,1327),(.0178,-.074,1322),(.034,-.066,1276),(
 BACK=[(.78,.040),(.42,.070),(0,.078)],[(.90,.050),(.55,.088),(0,.099)]
 def head(fuv,crown=True):
     m=Mesh(random.Random(6)); rows=[]
-    U0=[(0,-.040,1.439),(.006,-.040,1.439),(.013,-.039,1.440),(.024,-.036,1.445),(.035,-.030,1.452),(.043,-.022,1.462),(.050,.004,1.478),(.046,.030,1.462),(.028,.045,1.462),(0,.050,1.462)]
+    U0=[(0,-.040,1.439),(.006,-.040,1.439),(.013,-.039,1.440),(.024,-.036,1.445),(.035,-.030,1.452),(.043,-.022,1.462),(.050,.004,1.490),(.046,.030,1.500),(.028,.045,1.500),(0,.050,1.500)]
     rows.append([V(p) for p in U0])
     for i,r in enumerate(ROWS):
         P=[V((x,y,zat(v,x,y))) for x,y,v in r]; k=min(1,i/3); w=P[-1].x; z=P[-1].z
         s=1 if i<8 else (.96,.90,.72)[i-8]
-        for (a,b),(c,d) in zip(*BACK): P.append(V((w*lerp(a,c,k),lerp(b,d,k)*s,z+(.050 if i==0 else .022 if i==1 else 0 if i<8 else .004*(i-7)))))
+        for (a,b),(c,d) in zip(*BACK): P.append(V((w*lerp(a,c,k),lerp(b,d,k)*s,z+(.074 if i==0 else .040 if i==1 else 0 if i<8 else .004*(i-7)))))
         rows.append(P)
     rows.append([V((p.x*.42,p.y*.35,1.690)) for p in rows[-1]])
     n=len(rows[0]); full=[r+[V((-p.x,p.y,p.z)) for p in r[-2:0:-1]] for r in rows]; N=len(full[0]); vs=[p for r in full for p in r]
@@ -60,7 +60,7 @@ def head(fuv,crown=True):
     top=[(len(full)-1)*N+j for j in range(N)]; fs.append(top if fnormal([vs[k] for k in top]).z>0 else top[::-1])
     # broad planes stay crisp; only the lids and lips are blended a little
     # scalp under and behind the band is hair-coloured, everything else uses the face sheet
-    def scalp(f): c=sum((vs[k] for k in f),V())/len(f); return (c.z>1.598 and c.y>-.040) or (c.z>1.505 and c.y>-.004) or (c.z>1.47 and c.y>.045)
+    def scalp(f): c=sum((vs[k] for k in f),V())/len(f); return (c.z>1.598 and c.y>-.040) or (c.z>1.505 and c.y>-.004) or (c.z>1.468 and c.y>.008)
     w=[{'head':1}]*len(vs); m.add(vs,[f for f in fs if not scalp(f)],'face',fuv,'#ffffff',.72,w); m.add(vs,[f for f in fs if scalp(f)],'body',lambda p,n,i:(.10+p.x*.2,1-(1400+(1.76-p.z)*600)/2048),'#d8d4dc',.34,w); return m
 def poly(m,vs,fs,mat,uv,col,sm,w,inside):
     """closed facet body: every face is turned to look away from `inside`"""
@@ -74,15 +74,13 @@ def ears(m,uvr):
     """angled shell: base on the skull, sharp rim, carved bowl"""
     out=[(1286,792,-.022),(1330,770,-.012),(1372,764,-.002),(1398,800,.006),(1409,890,.010),(1388,960,.004),(1345,1005,-.008),(1300,1042,-.022),(1243,1041,-.043),(1258,985,-.036),(1272,900,-.029)]
     bowl=[(1312,826),(1345,808),(1374,797),(1381,815),(1386,862),(1366,890),(1343,908),(1338,940),(1292,966),(1288,925),(1298,878)]
-    sk=lambda p,n,i:uvr('leg',132+(p.y+.02)*900,150+(1.6-p.z)*900)
+    sk=lambda p,n,i:uvr('ear',150+(p.y+.012)*2300,128+(1.535-p.z)*2300)
     for sd in (1,-1):
         A=[py(*q) for q in out]; n=len(A); B=[py(u,v,q[2]+.0035) for (u,v),q in zip(bowl,out)]; base=[V((.074,p.y+.012,p.z)) for p in A]; mid=py(1330,880,.008)
         vs=[V((sd*p.x,p.y,p.z)) for p in base+A+B+[mid]]; r=lambda a,b:[(a+i,a+(i+1)%n,b+(i+1)%n,b+i) for i in range(n)]; w=[{'head':1}]*len(vs)
         cols=lambda i:'#ffffff' if i<n else ('#fff2ea' if i<2*n else ('#d8bcae' if (i-2*n) in (0,1,2,3) else '#b99a8c'))
         poly(m,vs,r(0,n),'body',sk,cols,.12,w,(sd*.084,.0,1.53)); poly(m,vs,r(n,2*n),'body',sk,lambda i:cols(n+i),.12,w,lambda c:c-V((sd*.6,-.8,0)))
         poly(m,vs[2*n:],[(i,(i+1)%n,n) for i in range(n)],'body',sk,lambda i:cols(2*n+i),.12,w[2*n:],(sd*.055,.045,1.53))
-        # the little fold in front of the bowl
-        F=[py(1290,935,-.029),py(1314,905,-.020),py(1326,945,-.014),py(1296,975,-.026),py(1303,935,-.010)]; poly(m,[V((sd*p.x,p.y,p.z)) for p in F],[(0,1,2,3),(0,1,4),(1,2,4),(2,3,4),(3,0,4)],'body',sk,'#e9d3c8',.1,[{'head':1}]*5,(sd*.084,.01,1.52))
 BB=[(924,219,-.030),(1050,232,-.027),(1135,260,-.024),(1265,360,-.017),(1330,455,-.012),(1366,540,-.008),(1383,640,-.004),(1366,772,-.004)]
 BF=[(872,380,-.0735),(965,393,-.0725),(1065,437,-.0690),(1180,522,-.0580),(1232,580,-.0520),(1268,632,-.0465),(1300,712,-.0405),(1313,777,-.0370)]
 def band(m,uvr):

@@ -3,7 +3,7 @@ usage: python art/build_characters.py [name ...]"""
 import sys, os, math, json, random
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+'/art/lib')
 from geo import *; from paint import *
-import heroine
+import heroine, project
 import bpy
 _shade=shade; WARM=set()
 def shade(h,k):
@@ -375,7 +375,8 @@ def body_tex(cfg,path):
     # hand: knuckles
     X,Y,W,H=RG['hand']; c.rect(X,Y+int(.12*1150),W,8,ds,.35,blur=4); c.rect(X,Y+int(.165*1150),W,6,ds,.25,blur=3); c.grad((X,Y+150,W,130),sk,shade(sk,-.2),0,.5)
     # ear bowl
-    X,Y,W,H=RG['ear']; c.rect(X,Y,W,H,mix(sk,'#7a3a22',.18),.7); c.poly([(X+92,Y+60),(X+150,Y+52),(X+172,Y+100),(X+150,Y+150),(X+112,Y+170),(X+100,Y+120)],shade(sk,-.38),.75,blur=3,curve=True); c.line([(X+108,Y+84),(X+140,Y+90),(X+136,Y+130)],lt,8,.4,blur=2)
+    X,Y,W,H=RG['ear']
+    if not cfg.get('heroine'): c.rect(X,Y,W,H,mix(sk,'#7a3a22',.18),.7); c.poly([(X+92,Y+60),(X+150,Y+52),(X+172,Y+100),(X+150,Y+150),(X+112,Y+170),(X+100,Y+120)],shade(sk,-.38),.75,blur=3,curve=True); c.line([(X+108,Y+84),(X+140,Y+90),(X+136,Y+130)],lt,8,.4,blur=2)
     # --- upper garment
     t=cfg['top']; col=t['c']
     def cloth(polys,col):
@@ -384,7 +385,9 @@ def body_tex(cfg,path):
         F=[(0,1.296),(.049,1.303),(.064,1.334),(.0655,1.366),(.064,1.40),(.100,1.40),(.101,1.340),(.107,1.290),(.122,1.243),(.16,1.232),(.17,1.1035)]
         Bk=[(0,1.312),(.046,1.318),(.063,1.345),(.066,1.366),(.064,1.40),(.100,1.40),(.101,1.340),(.104,1.290),(.120,1.243),(.16,1.232),(.17,1.1035)]
         if HERO[0]: F=[(0,1.291),(.045,1.299),(.0605,1.311),(.0660,1.352),(.067,1.42),(.107,1.42),(.101,1.345),(.105,1.286),(.124,1.230),(.16,1.224),(.17,1.1128)]; Bk[-1]=(.17,1.1128); Bk[4]=(.066,1.42); Bk[5]=(.101,1.42)
-        def full(h): return h+[(-x,z) for x,z in h[::-1]]
+        FL=list(F)   # her left strap as drawn, seen from the side it sits a little closer to the neck
+        if HERO[0]: FL[3]=(.057,1.378); FL[4]=(.066,1.42); FL[5]=(.101,1.42); FL[6]=(.090,1.374)
+        def full(h): return (FL if h is F else h)+[(-x,z) for x,z in h[::-1]]
         cloth([(False,full(F)),(True,full(Bk))],col)
         c.c.save(); c.c.clipPath(c.path([tpt(x,z) for x,z in full(F)]))
         if HERO[0]: c.poly([tpt(x,z) for x,z in ((-.2,1.236),(.2,1.236),(.2,1.188),(.075,1.186),(.03,1.198),(-.03,1.198),(-.075,1.186),(-.2,1.188))],'#262438',.24,blur=1.5); c.poly([tpt(x,z) for x,z in ((.075,1.30),(.2,1.30),(.2,1.10),(.082,1.10),(.075,1.186),(.092,1.236))],'#262438',.30,blur=1.5); c.poly([tpt(-x,z) for x,z in ((.075,1.30),(.2,1.30),(.2,1.10),(.082,1.10),(.075,1.186),(.092,1.236))],'#262438',.30,blur=1.5)
@@ -396,6 +399,7 @@ def body_tex(cfg,path):
         c.c.save(); c.c.clipPath(c.path([tpt(x,z,True) for x,z in full(Bk)])); c.dabs(260,[shade(col,.12),shade(col,-.2)],(20,70),(.05,.13),(-.3,.3),4,(760,150,760,500),blur=3,wrap=False); c.c.restore()
         for bk,h in ((False,F),(True,Bk)):
             for sg in (1,-1):
+                h=FL if h is F and sg>0 else (F if h is FL else h)
                 c.line([tpt(sg*x,z,bk) for x,z in h[:4]],shade(col,-.40),4,.7,curve=False); c.line([tpt(sg*x,z,bk) for x,z in h[5:10]],shade(col,-.40),4,.7,curve=False)
     else:
         for k in ('torsoF','torsoB'):
@@ -618,22 +622,35 @@ def rig(name,ob):
     for k,(p,h,t) in BONES.items():
         if p: ad.edit_bones[k].parent=ad.edit_bones[p]
     bpy.ops.object.mode_set(mode='OBJECT'); ob.parent=ao_; mod=ob.modifiers.new('rig','ARMATURE'); mod.object=ao_; return ao_
+_g=lambda *k,dx=0:[(max(0,RG[q][0]-dx),RG[q][1],RG[q][2],RG[q][3]) for q in k]
+GROUPS=dict(body=[_g('torsoF','torsoB'),_g('shortsF','shortsB'),_g('arm'),_g('leg'),_g('hand'),_g('ear'),_g('shoeF','shoeS')],bodyR=[_g('arm',dx=768),_g('leg',dx=768),_g('hand',dx=768),_g('shoeF','shoeS',dx=768)],face=[[(0,0,2048,2048)]])
+def split_right(m,d):
+    """her right arm, hand, leg and shoe get their own sheet, because the drawing lights both sides differently"""
+    Image.open(d+'/body.png').crop((768,0,2048,2048)).save(d+'/bodyR.png')
+    for i,f in enumerate(m.f):
+        u=[(a*A,(1-b)*A) for a,b in m.uv[i]]
+        if m.mat[i]=='body' and sum(m.v[k].x for k in f)<0 and all(x>=1518 or (y>=1280 and x>=768) for x,y in u): m.mat[i]='bodyR'; m.uv[i]=[((x-768)/1280,1-y/A) for x,y in u]
 def build(name):
     cfg=CFG[name]; HERO[0]=cfg.get('heroine',0); reset(); d=f'{TMP}/{name}'; os.makedirs(d,exist_ok=True)
     body_tex(cfg,d+'/body.png'); face_tex(cfg,d+'/face.png')
     m=body(cfg); h=head(cfg); m.merge(h); cfg['hairfn'](m); dz=HDZ if HERO[0] else 0
+    names=['body','face']; ref=f'{R}/art/reference/%s_paint.png'
+    if HERO[0]:
+        split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
+        for n in names:
+            if os.path.exists(ref%n) and not os.environ.get('NO_REF'): project.merge(f'{d}/{n}.png',ref%n,GROUPS[n])
     if dz: m.v=[V((p.x,p.y,p.z-dz)) for p in m.v]
     for w in m.w:
         if w is None: raise Exception('missing weight')
         t=sum(w.values())
         for k in w: w[k]/=t
     a=ao(m,.22,26,.62,floor=0,tint=(.50,.44,.62) ); tri=m.tris()
-    ob=to_object(m,name,images(['body','face'],d),a); rig(name,ob)
+    ob=to_object(m,name,images(names,d),a); rig(name,ob)
     # measure after real triangulation
     me=ob.data; me.calc_loop_triangles(); n=len(me.loop_triangles)
     export(f'{R}/public/assets/{name}.glb',f'{R}/art/blend/{name}.blend')
     if cfg.get('modes'):
-        for md in ('blink','happy'): face_tex(cfg,f'{d}/{md}.png',md); Image.open(f'{d}/{md}.png').save(f'{R}/public/assets/{name}_{md}.jpg',quality=90)
+        for md in ('blink','happy'): face_tex(cfg,f'{d}/{md}.png',md); project.expression(d+'/face.png',d+'/face0.png',f'{d}/{md}.png',f'{d}/{md}.png'); Image.open(f'{d}/{md}.png').save(f'{R}/public/assets/{name}_{md}.jpg',quality=90)
     print(f'TRIS {name}: {n} triangles, {len(BONES)} bones, {os.path.getsize(f"{R}/public/assets/{name}.glb")//1024} KB'); return n
 if __name__=='__main__':
     names=sys.argv[1:] or list(CFG); res={n:build(n) for n in names}
