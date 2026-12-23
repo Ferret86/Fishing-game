@@ -34,7 +34,10 @@ Auf Touchgeräten erscheinen eigene Knöpfe.
 - `art/` Python-Skripte, die alle Modelle in Blender (`bpy`) bauen und alle Texturen malen. Bearbeitbare Quellen liegen in `art/blend/`.
 - `public/assets/` exportierte GLB-Dateien.
 - `src/render/PaintedMaterial.js` das wiederverwendbare Material: gemalte Farbe × Tönung, weiches Licht, matt. Keine Konturen, keine Toon-Stufen, kein Bloom.
-- `src/render/water.js` Wasser mit gebrochenen Spiegelungen.
+  Je Oberfläche (`kind`) kommen dazu: Texture Splatting am Boden, Farbwechsel je Ziegel/Brett/Stein, Moos, Putzschäden, nasse Uferzone, Lichtreflexe vom Wasser, Räume hinter den Fenstern (Interior Mapping).
+- `src/render/fx.js` gemeinsame Werte und Shader-Bausteine: Rauschen, Caustics, Luftperspektive, weiche Schatten mit Kontakthärte.
+- `src/render/scenery.js` Boden-Splatkarte, Gras und Blumen (Alpha-Maske), projizierte Decals, Glühwürmchen.
+- `src/render/water.js` Wasser: planare Spiegelung, durchscheinender Meeresgrund mit Caustics, Schaum, Meeresleuchten bei Nacht.
 - `src/game/` Figur, Welt, Angeln, Boot, Ton, Oberfläche. Fische, Preise und Aufträge stehen in `data.js`.
 - `electron/` Desktop-Hülle mit Speicherdatei und vorbereiteter Steam-Anbindung.
 

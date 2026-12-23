@@ -1,5 +1,6 @@
-import * as THREE from 'three';
-/** Simple stylised water: broad teal ripples, planar reflection broken into patches, foam that hugs the shore and posts. */
+import * as THREE from 'three'; import { NOISE, FXU, HAZE, bindFX } from './fx.js';
+/** Simple stylised water: broad teal ripples, planar reflection broken into patches, a seabed seen through the shallows
+ *  with moving caustics, foam that hugs the shore and posts, and glowing plankton at night. */
 export class Water {
   constructor(renderer, depthTex, { size = 512 } = {}) {
     this.r = renderer; this.enabled = true;
@@ -7,7 +8,7 @@ export class Water {
     this.cam = new THREE.PerspectiveCamera(); this.mat4 = new THREE.Matrix4(); this.plane = new THREE.Plane(); this.frame = 0;
     depthTex.colorSpace = THREE.NoColorSpace; depthTex.minFilter = depthTex.magFilter = THREE.LinearFilter;
     this.u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, deep: { value: new THREE.Color('#1f6f80') }, mid: { value: new THREE.Color('#349aa0') }, shal: { value: new THREE.Color('#7fd0bd') }, light: { value: 1 }, sky: { value: new THREE.Color('#a9cfe0') }, refl: { value: 1 }, rip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, wake: { value: new THREE.Vector4(0, 0, 0, 0) } }]);
-    this.u.depth = { value: depthTex }; this.u.mirror = { value: this.rt.texture }; this.u.pm = { value: this.mat4 };
+    this.u.depth = { value: depthTex }; this.u.mirror = { value: this.rt.texture }; this.u.pm = { value: this.mat4 }; bindFX(this.u); this.u.sandT = { value: null };
     const mat = new THREE.ShaderMaterial({ uniforms: this.u, fog: true, toneMapped: false,
       vertexShader: `varying vec3 w; varying vec4 m; uniform mat4 pm; uniform float t;
         #include <common>
@@ -15,11 +16,11 @@ export class Water {
         void main(){ vec4 p=modelMatrix*vec4(position,1.); float d=1.-smoothstep(20.,90.,distance(p.xz,cameraPosition.xz)); p.y+=d*.055*(sin(p.x*.5+t*.9)+sin(p.z*.42-t*.7)); w=p.xyz; m=pm*vec4(p.x,0.,p.z,1.); vec4 mvPosition=viewMatrix*p; gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
         }`,
-      fragmentShader: `varying vec3 w; varying vec4 m; uniform sampler2D mirror,depth; uniform float t,light,refl; uniform vec3 sun,sunDir,deep,mid,shal,sky; uniform vec4 rip[6]; uniform vec4 wake;
+      fragmentShader: `varying vec3 w; varying vec4 m; uniform sampler2D mirror,depth; uniform float t,light,refl; uniform vec3 sun,sunDir,deep,mid,shal,sky; uniform vec4 rip[6]; uniform vec4 wake; uniform sampler2D sandT;
         #include <common>
-        #include <fog_pars_fragment>
-        float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-        float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+        ${FXU}${NOISE}${HAZE}
+        #define n2 vn
+        float bedAt(vec2 q){ vec2 u=vec2((q.x+62.)/124.,(q.y+16.)/62.); return mix(-6.,texture2D(depth,u).r*255./20.-8.,step(0.,u.x)*step(u.x,1.)*step(0.,1.-u.y)*step(0.,u.y)); }
         void main(){
           vec2 p=w.xz; float dist=distance(w,cameraPosition); vec3 V=normalize(cameraPosition-w);
           // broad brush-like ripples, stretched sideways
@@ -28,22 +29,28 @@ export class Water {
           vec2 duv=vec2((w.x+62.)/124.,(w.z+16.)/62.); float dz=(1.-duv.y); vec2 uv=vec2(duv.x,dz); float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
           float bed=mix(-6.,texture2D(depth,vec2(duv.x,duv.y)).r*255./20.-8.,inside); float dep=max(0.,-bed);
           vec3 col=mix(shal,mid,smoothstep(.05,1.7,dep)); col=mix(col,deep,smoothstep(1.6,6.5,dep));
+          // look through the surface: refract the view ray to the seabed and paint sand, pebbles and seagrass there
+          float clear=(1.-smoothstep(1.2,4.6,dep))*(1.-smoothstep(22.,55.,dist)); if(clear>.01){ vec2 bent=(vec2(a,b)-.5)*.35*min(dep,1.5); vec2 q=p-V.xz/(V.y+.55)*dep*.62+bent; float d2=max(.02,min(-bedAt(q),dep*1.6+.3)); q=p-V.xz/(V.y+.55)*d2*.62+bent;
+            vec3 bc=texture2D(sandT,q*.2).rgb*vec3(.92,.90,.80); bc*=.86+.22*sin(q.y*7.+2.5*n2(q*1.3))*n2(q*.6+4.); vec2 pi=floor(q*2.6),pf=fract(q*2.6)-.5; float ph=h21(pi); vec2 pj=pf-(vec2(fract(ph*9.1),fract(ph*23.7))-.5)*.5; float peb=smoothstep(.24*ph+.05,.24*ph+.01,length(pj*vec2(1.,1.3)))*step(.74,ph)*step(.42,n2(q*.35)); bc=mix(bc,mix(vec3(.50,.40,.34),vec3(.70,.60,.46),fract(ph*51.)),peb);
+            float gr=smoothstep(.56,.66,n2(q*.32+11.)*.75+n2(q*2.2+vec2(sin(t*.7+q.y)*.15,0.))*.25); bc=mix(bc,vec3(.10,.24,.15)*(.7+.8*n2(q*vec2(9.,3.)+vec2(sin(t+q.y*2.)*.4,0.))),gr*.85*smoothstep(.5,1.1,d2));
+            float ca=caustic(q*.95,t*.95)*.75+caustic(q*.52+5.,t*.7)*.45; ca*=.35+.75*smoothstep(.30,.70,n2(q*.23+vec2(t*.05,3.))); bc*=.86+ca*(.18+.62*fxDay)*smoothstep(.10,.7,d2)*(1.-.12*d2); vec3 absb=exp(-d2*vec3(.95,.24,.20)); bc=bc*absb*1.12+mix(shal,mid,smoothstep(.2,2.6,d2))*(1.-absb)*.95; col=mix(col,bc,clear*.86); }
           float band=smoothstep(.50,.56,r)-smoothstep(.62,.72,r); float dark=smoothstep(.40,.33,r); float fade=1.-smoothstep(25.,120.,dist);
           col=mix(col,mix(col,shal,.42),band*(.35+.65*fade)); col=mix(col,deep,dark*.38*(.3+.7*fade));
           // broken reflection
           float fres=pow(1.-max(V.y,0.),2.6); vec2 muv=m.xy/m.w+vec2((a-.5)*.05,(b-.5)*.085)*(1.-.5*smoothstep(10.,60.,dist)); vec3 mir=mix(sky,texture2D(mirror,clamp(muv,.002,.998)).rgb,refl); float br=smoothstep(.36,.50,b*.55+a*.45); col=mix(col*light,mir*mix(vec3(1.),vec3(.80,.97,.98),.7),clamp((.16+.62*fres)*br+.10*fres,0.,.78));
           // sun flecks
-          vec3 H=normalize(V+sunDir); float g=n2(p*vec2(1.3,3.2)+vec2(t*.5,-t*.35))*n2(p*vec2(2.1,1.7)-t*.4); float sp=pow(max(dot(normalize(vec3((a-.5)*.5,1.,(b-.5)*.5)),H),0.),70.); col+=sun*smoothstep(.34,.44,g)*sp*.75;
+          vec3 H=normalize(V+sunDir); float g=n2(p*vec2(1.3,3.2)+vec2(t*.5,-t*.35))*n2(p*vec2(2.1,1.7)-t*.4); float sp=pow(max(dot(normalize(vec3((a-.5)*.5,1.,(b-.5)*.5)),H),0.),70.); col+=sun*smoothstep(.34,.44,g)*sp*.75; if(dist<45.) col+=sun*light*caustic(p*.42,t*.6)*.045*(1.-smoothstep(20.,45.,dist))*smoothstep(.8,2.4,dep);
           // foam
-          float f=n2(p*1.6+vec2(t*.22,-t*.1)); float shore=smoothstep(.42,.0,dep-.10*sin(t*.8+p.x*.6)-.08)*step(.001,dep+.4)*inside; float foam=smoothstep(.45,.60,shore*.8+f*.42*step(.02,shore));
+          float f=n2(p*1.6+vec2(t*.22,-t*.1)); float shore=smoothstep(.42,.0,dep-.10*sin(t*.8+p.x*.6)-.08)*step(.001,dep+.4)*inside; float lace=abs(n2(p*2.6+vec2(t*.10,-t*.07))-n2(p*2.6+vec2(9.-t*.08,t*.09))); float foam=smoothstep(.45,.60,shore*.8+f*.42*step(.02,shore)); foam*=mix(smoothstep(.02,.13,lace),1.,smoothstep(.62,.92,shore))*.92;
           float line2=smoothstep(.07,.0,abs(dep-.55-.16*sin(t*.55+p.x*.35+f*2.)))*smoothstep(.40,.65,f)*inside; foam=max(foam,line2*.65);
           float quay=smoothstep(.55,.0,abs(w.z-.05))*step(abs(w.x),15.6); foam=max(foam,smoothstep(.72,.86,quay*.55+f*.6));
           vec2 pr=vec2(abs(w.x)-1.47,mod(w.z-1.2+1.65,3.3)-1.65); float post=length(pr)-.22; if(w.z>-.5&&w.z<21.8) foam=max(foam,smoothstep(.16,.05,post+f*.10));
           if(wake.w>.01){ vec2 d=p-wake.xy; float c=cos(wake.z),s=sin(wake.z); vec2 k=vec2(d.x*c-d.y*s,d.x*s+d.y*c); float z=-k.y-1.5; float v=abs(abs(k.x)-.55-z*.24); if(z>0.&&z<13.) foam=max(foam,smoothstep(.60,.72,(smoothstep(.40+z*.03,.0,v)+smoothstep(.9,.0,abs(k.x))*.5*(1.-z/7.))*wake.w*(1.-z/13.)*.8+f*.35)); }
           col=mix(col,vec3(.93,.98,.95)*light,clamp(foam+ring*.75,0.,1.)*.88);
-          gl_FragColor=vec4(col,1.);
+          // bioluminescence: plankton lights up wherever the water is stirred
+          if(fxBio>.01&&dist<70.){ vec2 bi=floor(p*5.),bf=fract(p*5.)-.5; float bh=h21(bi); float tw=pow(max(0.,sin(t*(.7+bh*1.6)+bh*40.)),6.); float dotg=smoothstep(.20,.02,length(bf-(vec2(fract(bh*13.),fract(bh*29.))-.5)*.6))*step(.80,bh)*tw*smoothstep(.42,.7,n2(p*.22+t*.02)); float crest=smoothstep(.55,.66,r)*smoothstep(.74,.66,r)*smoothstep(.45,.75,n2(p*.16-t*.015)); float stir=clamp(foam*.9+ring*1.1,0.,1.6); vec3 glow=vec3(.05,.62,.78)*(crest*.30+stir*.85)+vec3(.35,1.,.92)*dotg*1.1; col=mix(col,col*.72,min(stir,1.)*fxBio*.6)+glow*fxBio*(1.-smoothstep(35.,70.,dist)); }
+          gl_FragColor=vec4(haze(col,w),1.);
           #include <colorspace_fragment>
-          #include <fog_fragment>
         }` });
     const g = new THREE.PlaneGeometry(130, 90, 90, 62).rotateX(-Math.PI / 2); g.translate(0, 0, 25);
     this.mesh = new THREE.Mesh(g, mat);
@@ -60,6 +67,6 @@ export class Water {
     this.plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, .02, 0)).applyMatrix4(c.matrixWorldInverse); const v = new THREE.Vector4(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant), P = c.projectionMatrix.elements;
     const q = new THREE.Vector4((Math.sign(v.x) + P[8]) / P[0], (Math.sign(v.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); v.multiplyScalar(2 / v.dot(q)); P[2] = v.x; P[6] = v.y; P[10] = v.z + 1; P[14] = v.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     this.mat4.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
-    this.group.visible = false; const sh = this.r.shadowMap.autoUpdate, rt = this.r.getRenderTarget(); this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, c); this.r.setRenderTarget(rt); this.r.shadowMap.autoUpdate = sh; this.group.visible = true;
+    const md = this.hideInMirror || []; md.forEach((o) => (o.visible = false)); this.group.visible = false; const sh = this.r.shadowMap.autoUpdate, rt = this.r.getRenderTarget(); this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, c); this.r.setRenderTarget(rt); this.r.shadowMap.autoUpdate = sh; this.group.visible = true; md.forEach((o) => (o.visible = true));
   }
 }

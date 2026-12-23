@@ -48,7 +48,11 @@ def ring(z,w,f,b,cy=0,e=.92,n=16,cx=0,rot=0):
     return o
 def quads(m,n,close=True): return [(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j) for i in range(m-1) for j in range(n if close else n-1)]
 
-def wtilt(y,z): return .12*y*sstep(.93,1.0,z)
+HDZ=.016; HERO=[0]  # set while the player is being built: her proportions are measured from the concept drawing
+def wtilt(y,z): return (.20 if HERO[0] else .12)*y*sstep(.93,1.0,z)
+HT=[(1.005,.1230,.081,.088,0),(1.070,.0965,.072,.073,-.002),(1.112,.0905,.071,.073,-.002),(1.113,.0970,.079,.079,-.002),(1.150,.0990,.083,.082,-.001),(1.191,.1140,.092,.088,0),
+    (1.238,.1345,.117,.093,0),(1.296,.1440,.102,.095,.002),(1.360,.1300,.064,.078,.006),(1.384,.082,.050,.068,.012),(1.404,.0490,.043,.050,.013),(1.44,.0440,.039,.046,.011),(1.50,.0420,.036,.045,.006)]
+HP=[(1.037,.1100,.079,.081,0),(1.041,.1200,.089,.089,0),(1.010,.1310,.094,.098,.001),(.968,.1500,.100,.112,.003),(.920,.1710,.102,.121,.004),(.880,.1825,.098,.117,.004)]
 def body(cfg):
     m=Mesh(random.Random(4)); B=cfg.get('bulk',1); BL=cfg.get('belly',0); LW=cfg.get('leg',1); AW=cfg.get('arm',1); SM=cfg.get('smooth',.10)
     tr=[]; r=random.Random(9)
@@ -59,7 +63,7 @@ def body(cfg):
        (1.103,.1005,.082,.081,-.002),(1.165,.109,.091,.086,-.001),(1.226,.131,.114,.092,0),(1.292,.144,.101,.095,.002),(1.358,.130,.064,.078,.006),
        (1.382,.082,.050,.068,.012),(1.402,.050,.043,.051,.014),(1.44,.0435,.040,.046,.011),(1.50,.0435,.038,.045,.006)]
     if not cfg.get('crop',1): T[3]=(1.098,.103,.082,.077,-.002); T[4]=(1.10,.104,.083,.078,-.002); T[0]=(.96,.150,.098,.108,.003) if not cfg.get('tuck') else (.96,.115,.075,.085,0); T[1]=(1.0,.130,.094,.098,.002)
-    if cfg.get('heroine'): T[-3]=(1.402,.0465,.042,.050,.013); T[-2]=(1.44,.0425,.038,.046,.011); T[-1]=(1.50,.0415,.036,.045,.006)
+    if cfg.get('heroine'): T=HT
     if cfg.get('flat'): T[6]=(1.226,.132,.098,.091,0); T[7]=(1.292,.146,.095,.095,.002)
     vs=[]; ws=[]
     for k,(z,w,f,b,cy) in enumerate(T):
@@ -82,6 +86,10 @@ def body(cfg):
         AR=[((.146+sx,.002,1.304),(.76,0,-.65),.046,.054,(.55,0)),((.152+sx,.003,1.262),(.45,0,-.90),.049,.056,(.92,0)),((.160+sx,.005,1.210),(.25,0,-.97),.0385,.046,(1,0)),
             ((.199+sx,.010,1.110),(.38,.03,-.92),.0305,.0345,(.88,.12)),((.221+sx,.012,1.062),(.30,-.02,-.95),.0430,.0420,(.45,.55)),((.230+sx,.009,1.020),(.28,-.06,-.95),.0405,.0405,(.08,.92)),
             ((.258+sx,.0,.955),(.30,-.10,-.95),.0290,.0305,(0,1)),((.284+sx,-.010,.893),(.25,-.10,-.95),.0205,.0215,(0,.75))]
+        if cfg.get('heroine'):
+            AR=[((.146,.002,1.313),(.944,0,-.33),.052,.054,(.55,0)),((.163,.003,1.273),(.57,0,-.82),.049,.055,(.92,0)),((.163,.005,1.228),(.22,0,-.97),.0425,.047,(1,0)),
+                ((.2045,.010,1.114),(.39,.03,-.92),.0350,.0360,(.88,.12)),((.2300,.012,1.062),(.20,-.02,-.98),.0510,.0440,(.45,.55)),((.2367,.009,1.034),(.25,-.06,-.97),.0505,.0430,(.08,.92)),
+                ((.2750,.0,.955),(.36,-.10,-.93),.0330,.0325,(0,1)),((.3020,-.010,.897),(.30,-.10,-.95),.0195,.0220,(0,.75))]
         st=len(vs)
         for k,(c,d,ro,ry,wt) in enumerate(AR):
             c=V((c[0]*sd,c[1],c[2])); d=V((d[0]*sd,d[1],d[2])).normalized(); bk=(V((0,1,0))-d*d.y).normalized(); o=bk.cross(d)*(1 if sd<0 else -1); o=o if o.x*sd>0 else -o
@@ -130,6 +138,22 @@ def body(cfg):
             m.loft(rr,'body',tint(),sm,cap,lambda p,n,i:uvr('hand',132+(p.y+.02)*1500+p.x*sd*200-60,(.93-p.z)*1150),ww)
         def bx(c,t,y,n=8): # rounded box ring in x(thickness),y(width)
             q=[(-.55,-1),(.55,-1),(1,-.6),(1,.6),(.55,1),(-.55,1),(-1,.6),(-1,-.6)]; return [(c[0]+a*t,c[1]+b*y,c[2]+(b*c[3] if len(c)>3 else 0)) for a,b in q]
+        if cfg.get('heroine'):
+            # hands measured from the drawing: slim wrist, flat palm, one broad finger wedge folding inwards, separate thumb
+            def put2(rings,w,sm=.12,cap=(0,1)):
+                rr=[[V((p[0]*sd,p[1],.90+(p[2]-.90)*.90)) for p in q] for q in rings]; ww=[w(k) for k in range(len(rings)) for _ in rings[0]]
+                m.loft(rr,'body',tint(),sm,cap,lambda p,n,i:uvr('hand',132+(p.y+.02)*1500+p.x*sd*200-60,(.93-p.z)*1150),ww)
+            e=V((.50,.866,0)); nn=V((.866,-.50,0))   # e: index -> little finger, nn: back of the hand
+            def sec(c,a,b): return [V(c)+e*u*a+nn*v*b for u,v in ((-1,-.45),(-.7,1),(.7,1),(1,.45),(.75,-1),(-.75,-1))]
+            put2([sec((.3000,-.0095,.910),.0175,.0165),sec((.3035,-.0105,.888),.0205,.0150),sec((.3150,-.0125,.846),.0335,.0165),sec((.3290,-.0145,.806),.0340,.0165),sec((.3290,-.0145,.796),.0305,.0140)],lambda k:{'hand'+X:.75 if k==0 else 1,'fore'+X:.25 if k==0 else 0})
+            for j in range(4):
+                o=j-1.5; L=(.96,1.05,1.0,.86)[j]; rr=[]
+                for cx,cz,sp,wd,th in ((.3300,.806,.0162,.0082,.0130),(.3265,.752,.0158,.0080,.0120),(.3080,.716,.0138,.0072,.0095),(.2935,.692,.0112,.0056,.0060)):
+                    c=V((cx,-.0145,.806-(.806-cz)*L))+e*o*sp; rr.append([c+e*u*wd+nn*v*th for u,v in ((-1,-.8),(-1,.8),(1,.8),(1,-.8))])
+                put2(rr,lambda k:{'hand'+X:.6 if k==0 else 0,'fing'+X:.4 if k==0 else 1})
+            th=[((.2960,-.0260,.868),.0150,.0120),((.2850,-.0420,.838),.0150,.0120),((.2830,-.0500,.806),.0128,.0110),((.2820,-.0520,.772),.0112,.0095),((.2765,-.0520,.752),.0055,.0060)]
+            put2([[V((c[0]+u*a,c[1]+v*b,c[2])) for u,v in ((-1,-.5),(-.4,-1),(.8,-.8),(1,.5),(.2,1),(-.8,.7))] for c,a,b in th],lambda k:{'hand'+X:1 if k==0 else .3 if k==1 else 0,'thumb'+X:0 if k==0 else .7 if k==1 else 1})
+            continue
         put([bx((.2785,-.009,.912),.0130,.0130),bx((.2875,-.011,.880),.0165,.0180),bx((.298,-.013,.842),.0160,.0335),bx((.3040,-.014,.802),.0145,.0355),bx((.3055,-.014,.790),.010,.033)],lambda k:{'hand'+X:.75 if k==0 else 1,'fore'+X:.25 if k==0 else 0})
         for j,(y,L) in enumerate(((-.0390,.066),(-.0218,.075),(-.0045,.071),(.0125,.058))):
             w=.0090; t=.0098
@@ -140,6 +164,9 @@ def body(cfg):
     # ---- legs ------------------------------------------------------------------
     LG=[(.87,.087,.004,.070,.076),(.795,.0905,.003,.0815,.084),(.68,.1040,-.001,.0635,.070),(.590,.1225,-.006,.0435,.0500),(.552,.1275,-.010,.0475,.0550),(.522,.1290,-.009,.0445,.0510),(.470,.1385,-.001,.0530,.0510),
         (.402,.1490,.007,.0670,.0610),(.335,.1560,.010,.0560,.0540),(.25,.1660,.011,.0390,.0415),(.17,.1715,.010,.0310,.0360),(.12,.172,.010,.030,.034)]
+    if cfg.get('heroine'):
+        LG=[(.87,.0975,.004,.078,.080),(.800,.1035,.003,.0865,.084),(.690,.1160,-.001,.0700,.071),(.595,.1290,-.006,.0520,.0515),(.553,.1365,-.010,.0500,.0560),(.520,.1420,-.007,.0495,.0515),(.470,.1480,.000,.0585,.0540),
+            (.412,.1560,.007,.0690,.0620),(.335,.1655,.010,.0565,.0540),(.262,.1755,.011,.0425,.0435),(.19,.1840,.010,.0325,.0365),(.13,.1850,.010,.030,.034)]
     LWt=[(0,.35),(0,.95),(0,1),(.05,.95),(.4,.6),(.65,.35),(.95,.05),(1,0),(1,0),(1,0),(1,0),(1,0)]
     for sd in (1,-1):
         X='.'+('L' if sd>0 else 'R'); vs=[]; ws=[]; al=[]
@@ -157,22 +184,25 @@ def body(cfg):
     hw=cfg.get('hip',1)
     P=[(1.031,.1005,.076,.078,0),(1.035,.1110,.085,.086,0),(.997,.1190,.090,.095,.001),(.945,.1430,.098,.112,.003),(.890,.1660,.099,.122,.004),(.848,.1775,.095,.114,.004)]
     if cfg.get('crop',1)==0: P=[(1.03,.110,.085,.09,0),(1.034,.122,.093,.096,0)]+P[2:]
+    if cfg.get('heroine'): P=HP
     vs=[];ws=[];pu=planar('shortsF','shortsB',1.055,-.085)
     for z,w,f,b,cy in P:
         for p in ring(z,w*hw+BL*.4*(z>.95),f*hw+BL*.8*(z>.95),b*hw,cy):
             p.z+=wtilt(p.y,z); vs.append(p); s=sstep(.90,.85,z)*sstep(0,.05,abs(p.x))*.6; sp=sstep(.96,1.03,z)*.45; W={'hips':1-s-sp,'spine':sp}
             if s: W['thigh.'+('L' if p.x>0 else 'R')]=s
             ws.append(W)
-    fs=quads(len(P),16); mid=len(vs); vs.append(V((0,.012,.817))); ws.append({'hips':1})
+    fs=quads(len(P),16); mid=len(vs); vs.append(V((0,.012,.842 if cfg.get('heroine') else .817))); ws.append({'hips':1})
     long=cfg.get('trouser'); hem=[(.822,.0915,.011,.0880,.0985),(.803,.0915,.010,.0875,.0955)]
     if cfg.get('skirt'): hem=[(.80,.095,.004,.10,.112),(.70,.104,0,.104,.112),(.60,.112,-.002,.106,.11)]
+    hs_=.011
+    if cfg.get('heroine'): hem=[(.850,.0975,.010,.0885,.1000),(.834,.0985,.008,.0890,.0975)]; hs_=.021
     LL=[]
     for sd in (1,-1):
         X='.'+('L' if sd>0 else 'R'); top=[5*16+(j if sd>0 else (16-j)%16) for j in range(9)]+[mid]; loops=[top]
         for hi,(z,cx,cy,rx,ry) in enumerate(hem):
             st=len(vs)
             for j in range(10):
-                a=math.radians(-45+j*270/8 if j<9 else 270); x=cx*hw+rx*hw*math.copysign(abs(math.sin(a))**.9,math.sin(a)); vs.append(V((max(x,.0045)*sd,cy-ry*hw*math.copysign(abs(math.cos(a))**.9,math.cos(a)),z+(.011*math.sin(a) if not cfg.get('skirt') else 0))))
+                a=math.radians(-45+j*270/8 if j<9 else 270); x=cx*hw+rx*hw*math.copysign(abs(math.sin(a))**.9,math.sin(a)); vs.append(V((max(x,.0045)*sd,cy-ry*hw*math.copysign(abs(math.cos(a))**.9,math.cos(a)),z+(hs_*math.sin(a) if not cfg.get('skirt') else 0))))
                 ws.append({'thigh'+X:.8 if hi==0 else 1,'hips':.2 if hi==0 else 0})
             loops.append([st+j for j in range(10)])
         for k in range(len(loops)-1):
@@ -206,27 +236,30 @@ def body(cfg):
             if abs(n.x)>.72: return uvr('shoeS',(p.y+.20)*3000,(.205-p.z)*3000)
             return uvr('shoeF',200+p.x*3000,(.112-(p.z*.8+p.y))*2700)
         out=[(0,-.200),(.031,-.193),(.051,-.163),(.057,-.115),(.052,-.06),(.045,-.01),(.045,.035),(.030,.066),(0,.074)]
+        if cfg.get('heroine'): out=[(x*.97,y*(.93 if y<0 else .86)) for x,y in out]
         outl=[V((x,y,0)) for x,y in out]+[V((-x*.92,y,0)) for x,y in out[-2:0:-1]]
-        N=len(outl); zt=lambda y:.040+.010*sstep(-.08,-.17,y)
+        N=len(outl); zt=(lambda y:.031+.004*sstep(-.06,-.15,y)) if cfg.get('heroine') else (lambda y:.040+.010*sstep(-.08,-.17,y))
         sr=[[p*.95+V((0,-.003,0)) for p in outl],[V((p.x*1.02,p.y,.008)) for p in outl],[V((p.x*1.02,p.y,zt(p.y))) for p in outl],[V((p.x*.90,p.y*.955-.002,zt(p.y)+.001)) for p in outl]]
         so=cfg.get('solec','#ffffff')
         M_.loft(sr,'body',tint(so,.03),0,(1,0),lambda p,n,i:uvr('sole',128+p.x*1500+p.y*200,128+p.y*500+p.z*900))
         SL=[(.040,-.192,.069,.0540),(.066,-.178,.067,.0510),(.084,-.122,.065,.0470),(.106,-.076,.061,.0415),(.130,-.052,.057,.0385),(.155,-.0430,.054,.0380),(.178,-.044,.057,.0410),(.180,-.037,.049,.0345)]
+        if cfg.get('heroine'): SL=[(.033,-.179,.060,.0525),(.056,-.163,.059,.0480),(.078,-.112,.057,.0440),(.104,-.066,.054,.0395),(.130,-.050,.051,.0375),(.158,-.0425,.049,.0370),(.184,-.043,.051,.0395),(.187,-.036,.044,.0335)]
         if boot: SL=SL[:4]+[(.135,-.052,.060,.045),(.20,-.05,.062,.047),(.30,-.054,.066,.052),(.302,-.046,.058,.045)]
         rs=[]
         for k_,(z,yf,yb,w) in enumerate(SL):
             q=[]
             for i in range(16):
                 a=2*pi*i/16; sn,cs=math.sin(a),math.cos(a); e=.82; el=V((w*math.copysign(abs(sn)**e,sn),(yf if cs>0 else yb)*abs(cs)**.9,z)); o=outl[i]
-                t=(1,.9,.35)[k_] if k_<3 else 0; oo=V((o.x*(.975,.90,.86)[min(k_,2)],max(o.y,(-.196,-.182,-.126)[min(k_,2)])*(.985 if k_==0 else .96),z)); p=el.lerp(oo,t)
+                t=(1,.9,.35)[k_] if k_<3 else 0; oo=V((o.x*(.975,.90,.86)[min(k_,2)],max(o.y,((-.182,-.166,-.114) if cfg.get('heroine') else (-.196,-.182,-.126))[min(k_,2)])*(.985 if k_==0 else .96),z)); p=el.lerp(oo,t)
                 if k_==0: p.z=zt(p.y)+.0005
                 elif k_==1: p.z=z+.004*sstep(-.08,-.17,p.y)
                 q.append(p)
             rs.append(q)
         M_.loft(rs,'body',tint(cfg.get('shoec','#ffffff'),.04),lambda i:.35,(0,0),shoeuv) if False else M_.loft(rs,'body',tint(cfg.get('shoec','#ffffff'),.04),.35,(0,0),shoeuv)
-        rot=.16*sd
+        if cfg.get('heroine'): M_.v=[V((p.x,p.y,.016+p.z*(.171/.187))) for p in M_.v]
+        rot=(.42 if cfg.get('heroine') else .16)*sd
         M_.w=[({'toe'+X:sw_(p),'foot'+X:1-sw_(p)} if p.z<.09 else {'foot'+X:1-.55*sstep(.10,.18,p.z),'shin'+X:.55*sstep(.10,.18,p.z)}) for p in M_.v]
-        m.push((.172*sd,.004,0),(0,0,rot),(sd,1,1)); m.merge(M_); m.pop()
+        m.push(((.1845 if cfg.get('heroine') else .172)*sd,.004,0),(0,0,rot),(sd,1,1)); m.merge(M_); m.pop()
     return m
 
 def armf_loops(vs,k,q,sd,nT):
@@ -300,6 +333,7 @@ def hair_player(m):
 TT=[(1.035,.107,.078,.081,0),(1.070,.0935,.072,.073,-.002),(1.103,.1005,.082,.081,-.002),(1.165,.109,.091,.086,-.001),(1.226,.131,.114,.092,0),(1.292,.144,.101,.095,.002),(1.358,.130,.064,.078,.006),(1.382,.082,.050,.068,.012),(1.402,.050,.043,.051,.014)]
 PT=[(1.035,.111,.085,.086,0),(.997,.119,.090,.095,.001),(.945,.143,.098,.112,.003),(.890,.166,.099,.122,.004),(.848,.1775,.095,.114,.004),(.79,.18,.098,.103,.003)]
 def surf(tab,x,z,back):
+    if HERO[0]: tab=[HT[i] for i in (0,1,3,4,5,6,7,8,9,10)] if tab is TT else HP[1:]+[(.80,.186,.096,.112,.003)]
     t=sorted(tab); z=min(max(z,t[0][0]),t[-1][0])
     for a,b in zip(t,t[1:]):
         if a[0]<=z<=b[0]: k=(z-a[0])/(b[0]-a[0]); w,f,bk,cy=[lerp(p,q,k) for p,q in zip(a[1:],b[1:])]; break
@@ -340,10 +374,12 @@ def body_tex(cfg,path):
     if t['k']=='tank':
         F=[(0,1.296),(.049,1.303),(.064,1.334),(.0655,1.366),(.064,1.40),(.100,1.40),(.101,1.340),(.107,1.290),(.122,1.243),(.16,1.232),(.17,1.1035)]
         Bk=[(0,1.312),(.046,1.318),(.063,1.345),(.066,1.366),(.064,1.40),(.100,1.40),(.101,1.340),(.104,1.290),(.120,1.243),(.16,1.232),(.17,1.1035)]
+        if HERO[0]: F[-1]=(.17,1.1128); Bk[-1]=(.17,1.1128)
         def full(h): return h+[(-x,z) for x,z in h[::-1]]
         cloth([(False,full(F)),(True,full(Bk))],col)
         c.c.save(); c.c.clipPath(c.path([tpt(x,z) for x,z in full(F)]))
-        c.poly([tpt(x,z) for x,z in ((-.2,1.226),(.2,1.226),(.2,1.18),(.10,1.182),(.04,1.172),(-.04,1.172),(-.10,1.182),(-.2,1.18))],shade(col,-.34),.62,blur=1.5)
+        if HERO[0]: c.poly([tpt(x,z) for x,z in ((-.2,1.236),(.2,1.236),(.2,1.188),(.075,1.186),(.03,1.198),(-.03,1.198),(-.075,1.186),(-.2,1.188))],'#211e2e',.62,blur=1.5); c.poly([tpt(x,z) for x,z in ((.075,1.30),(.2,1.30),(.2,1.10),(.082,1.10),(.075,1.186),(.092,1.236))],'#211e2e',.34,blur=1.5); c.poly([tpt(-x,z) for x,z in ((.075,1.30),(.2,1.30),(.2,1.10),(.082,1.10),(.075,1.186),(.092,1.236))],'#211e2e',.34,blur=1.5)
+        else: c.poly([tpt(x,z) for x,z in ((-.2,1.226),(.2,1.226),(.2,1.18),(.10,1.182),(.04,1.172),(-.04,1.172),(-.10,1.182),(-.2,1.18))],shade(col,-.34),.62,blur=1.5)
         c.poly([tpt(x,z) for x,z in ((-.088,1.228),(.088,1.228),(.07,1.29),(-.07,1.29))],shade(col,.10),.40,blur=1.5)
         c.brush([tpt(x,z) for x,z in ((-.06,1.17),(0,1.163),(.06,1.17))],shade(col,.12),16,.35)
         c.dabs(260,[shade(col,.12),shade(col,-.2)],(20,70),(.05,.13),(-.3,.3),4,(0,300,760,360),blur=3,wrap=False)
@@ -389,8 +425,8 @@ def body_tex(cfg,path):
                 for sg in (1,-1):
                     for i in range(4): c.brush([hpt(sg*x,z,bk) for x,z in ((.02,.905-i*.014),(.07,.90-i*.02),(.12,.905-i*.022))],shade(dn,-.25) if i%2 else shade(dn,.4),8,.30)
                     if not bk:
-                        pk=[(.044,.998),(.047,.974),(.060,.957),(.090,.948),(.160,.948)]
-                        c.poly([hpt(sg*x,z) for x,z in pk+[(.15,1.0)]],shade(dn,-.10),.5); c.line([hpt(sg*x,z) for x,z in pk],ln,9,.95); c.line([hpt(sg*(x-.004),z-.0085) for x,z in pk],ln,3.6,.85)
+                        pk=[(.084,1.000),(.088,.978),(.100,.962),(.120,.955),(.152,.960)] if HERO[0] else [(.044,.998),(.047,.974),(.060,.957),(.090,.948),(.160,.948)]
+                        c.poly([hpt(sg*x,z) for x,z in pk+[(.15,1.0)]],shade(dn,-.10),.5); HERO[0] and c.line([hpt(sg*x,z) for x,z in ((.096,.990),(.116,.978),(.142,.977))],shade(dn,-.22),5,.55); c.line([hpt(sg*x,z) for x,z in pk],ln,9,.95); c.line([hpt(sg*(x-.004),z-.0085) for x,z in pk],ln,3.6,.85)
                         c.line([hpt(sg*(x-.001),z+.0035) for x,z in pk],hi,2.5,.7)
                     else:
                         pk=[(.040,.965),(.105,.972),(.108,.910),(.074,.893),(.042,.905)]; c.poly([hpt(sg*x,z,1) for x,z in pk],shade(dn,.08),.8); c.line([hpt(sg*x,z,1) for x,z in pk],ln,5,.85,curve=False,close=True); c.line([hpt(sg*(x*.93+.005),z*.93+.0655,1) for x,z in pk],hi,2,.7,curve=False,close=True)
@@ -398,14 +434,17 @@ def body_tex(cfg,path):
                     c.line([hpt(sg*.2,z,bk) for z in (1.0,.93,.86,.79)],ln,7,.6)
                 # waistband
                 c.poly([hpt(x,z,bk) for x,z in ((-.2,1.035),(.2,1.035),(.2,1.004),(0,1.002),(-.2,1.004))],shade(dn,-.06),.9); c.line([hpt(x/50,1.003,bk) for x in range(-7,8)],ln,9,.95); c.line([hpt(x/50,1.0245,bk) for x in range(-7,8)],hi,3,.65); c.line([hpt(x/50,1.007,bk) for x in range(-7,8)],hi,2,.6)
-                for x in ((-.062,.062) if not bk else (-.07,0,.07)):
+                for x in (((-.073,.073) if HERO[0] else (-.062,.062)) if not bk else (-.07,0,.07)):
                     a,d=hpt(x,1.031,bk),hpt(x,.996,bk); c.rect(a[0]-9,a[1],20,d[1]-a[1],ln,.9,r=3); c.rect(a[0]-7,a[1],15,d[1]-a[1]-3,shade(dn,.12),1,r=3)
+                if HERO[0] and not bk:
+                    dd=mix(dn,'#2f3850',.62)
+                    for sg in (1,-1): c.poly([hpt(sg*x,z) for x,z in ((0,.882),(.085,.905),(.045,.868),(.030,.838),(0,.83))],dd,.62,blur=2); c.poly([hpt(sg*x,z) for x,z in ((.030,.850),(.10,.862),(.035,.838))],dd,.35,blur=2); c.poly([hpt(sg*x,z) for x,z in ((.148,1.0),(.20,1.0),(.20,.83),(.166,.83),(.160,.93))],dd,.30,blur=1.5)
                 if not bk:
                     c.line([hpt(x,z) for x,z in ((.0,1.002),(.001,.92),(0,.83))],ln,7,.95); c.line([hpt(x,z) for x,z in ((.022,1.001),(.022,.945),(.017,.922),(.003,.908))],ln,6,.9); c.line([hpt(x,z) for x,z in ((.016,1.001),(.016,.946),(.011,.928),(.003,.918))],hi,2,.6)
                     x,y=hpt(.006,1.0165); c.c.drawCircle(x+1,y+2,13,c.P(ln)); c.c.drawCircle(x,y,11,c.P('#8b8076')); c.c.drawCircle(x-3,y-3,4,c.P('#d8cdbd',.8)); c.line([(x+14,y),(x+32,y+1)],ln,4)
                 else: c.line([hpt(0,z,1) for z in (1.0,.9,.80)],ln,5,.8)
                 if not cfg.get('trouser'):
-                    yy=hpt(0,.826)[1]; c.grad((X,yy,W,60),'#d3d0c6','#dedad0',0,.85)
+                    yy=hpt(0,.850 if HERO[0] else .826)[1]; c.grad((X,yy,W,60),'#d3d0c6','#dedad0',0,.85)
             if b.get('apron'):
                 if not bk: c.poly([hpt(x,z) for x,z in ((-.15,1.04),(.15,1.04),(.16,.74),(-.16,.74))],b['apron'])
     if cfg.get('trouser'):
@@ -436,7 +475,7 @@ def body_tex(cfg,path):
         with c.clip(RG['shoeS']):
             c.poly([sx(y,z) for y,z in ((-.205,.10),(-.120,.082),(-.124,.02),(-.205,.02))],cr); c.line([sx(-.120,.086),sx(-.124,.02)],shade(sc,-.45),5,.7)
             c.line([sx(y,z) for y,z in ((-.03,.19),(-.036,.13),(-.07,.09),(-.115,.07))],shade(sc,-.38),4,.7); c.line([sx(y,z) for y,z in ((.040,.19),(.038,.12),(.05,.035))],shade(sc,-.35),4,.6)
-            x,y=sx(.012,.128); c.c.drawCircle(x+2,y+3,62,c.P(shade(sc,-.4),)) ; c.c.drawCircle(x,y,60,c.P('#eadbc0')); c.dabs(12,['#fff5e2','#d8c4a0'],(20,40),(.15,.3),(0,1),3,(x-40,y-40,80,80),blur=6,wrap=False)
+            rd=66 if HERO[0] else 60; x,y=sx(-.001 if HERO[0] else .012,.122 if HERO[0] else .128); c.c.drawCircle(x+2,y+3,rd+2,c.P(shade(sc,-.4),)) ; c.c.drawCircle(x,y,rd,c.P('#eadbc0')); c.dabs(12,['#fff5e2','#d8c4a0'],(20,40),(.15,.3),(0,1),3,(x-40,y-40,80,80),blur=6,wrap=False)
             c.rect(1168,1280,880,42,shade(sc,.2),.6)
     X,Y,W,H=RG['extra']; c.rect(X,Y,W,H,cfg.get('extra','#ffffff')); c.dabs(120,[shade(cfg.get('extra','#ffffff'),.2),shade(cfg.get('extra','#ffffff'),-.2)],(16,60),(.08,.2),(-.3,.3),4,RG['extra'],blur=3)
     c.save(path)
@@ -548,7 +587,7 @@ def hair_pip(m):
 
 ORG=dict
 CFG={
- 'player':ORG(heroine=1,skin='#995836',hair='#262429',top=ORG(k='tank',c='#433d70'),bottom=ORG(c='#8599a8',denim=1),hairfn=hair_player,shoe='#d25a22',modes=1),
+ 'player':ORG(heroine=1,skin='#9d6242',hair='#262429',top=ORG(k='tank',c='#423d6a'),bottom=ORG(c='#8193a1',denim=1),hairfn=hair_player,shoe='#d25a22',modes=1),
  'bruno':ORG(skin='#cf9470',hair='#e9e2d6',brow='#d6cdbf',iris='#3f5f73',lipU='#96503f',lipL='#b8695a',wrinkle=1,bulk=1.2,belly=.055,leg=1.12,arm=1.22,hip=1.1,crop=0,flat=1,nose=1.35,jaw=1.12,trouser=1,boot=1,
    top=ORG(k='shirt',c='#efe4d0',stripe='#38598a',sleeve=.60,apron='#d8582a',collar='#38598a'),bottom=ORG(c='#3b4258',apron='#d8582a'),shoe='#4a3a33',toe='#4a3a33',extra='#2f6f7c',hairfn=hair_bruno,hairline=[(0,1.70),(.21,1.70),(.21,1.72)]),
  'maren':ORG(skin='#b87a58',hair='#dcd8d8',brow='#b9b2b4',iris='#4a5a48',wrinkle=1,bulk=1.08,belly=.018,crop=0,flat=1,arm=1.2,skirt=1,trouser=1,boot=1,leg=.95,
@@ -556,17 +595,25 @@ CFG={
  'pip':ORG(skin='#e0a883',hair='#b5552a',brow='#8d3f1f',iris='#3b7a5a',lipU='#b0604e',lipL='#c9786a',freckles=1,bulk=.94,crop=0,flat=1,leg=.92,arm=.9,nose=.75,
    top=ORG(k='shirt',c='#f4ead6',stripe='#d2432f',sleeve=.36,collar='#d2432f'),bottom=ORG(c='#4c7f86',socks='#f1e8d6'),fray='#6fa9ad',tuck=1,shoe='#3e65a0',extra='#3e65a0',hairfn=hair_pip),
 }
+HB={'arm.L':((.152,.002,1.300),(.222,.012,1.080)),'fore.L':((.222,.012,1.080),(.302,-.010,.893)),'hand.L':((.302,-.010,.893),(.326,-.014,.803)),'fing.L':((.326,-.014,.803),(.300,-.016,.700)),'thumb.L':((.292,-.034,.855),(.281,-.052,.765)),
+ 'thigh.L':((.093,0,.88),(.138,-.008,.537)),'shin.L':((.138,-.008,.537),(.184,.010,.12)),'foot.L':((.184,.010,.10),(.226,-.085,.030)),'toe.L':((.226,-.085,.030),(.262,-.155,.025))}
 def rig(name,ob):
     ad=bpy.data.armatures.new(name+'_rig'); ao_=bpy.data.objects.new(name+'_rig',ad); bpy.context.scene.collection.objects.link(ao_)
     bpy.context.view_layer.objects.active=ao_; bpy.ops.object.mode_set(mode='EDIT')
-    for k,(p,h,t) in BONES.items(): b=ad.edit_bones.new(k); b.head=h; b.tail=t; b.roll=0
+    for k,(p,h,t) in BONES.items(): 
+        if HERO[0]:
+            q=HB.get(k[:-1]+'L') if k[-2:] in ('.L','.R') else None
+            if q: sg=1 if k[-1]=='L' else -1; h,t=[(a[0]*sg,a[1],a[2]) for a in q]
+            h,t=[(a[0],a[1],a[2]-HDZ) for a in (h,t)]
+        b=ad.edit_bones.new(k); b.head=h; b.tail=t; b.roll=0
     for k,(p,h,t) in BONES.items():
         if p: ad.edit_bones[k].parent=ad.edit_bones[p]
     bpy.ops.object.mode_set(mode='OBJECT'); ob.parent=ao_; mod=ob.modifiers.new('rig','ARMATURE'); mod.object=ao_; return ao_
 def build(name):
-    cfg=CFG[name]; reset(); d=f'{TMP}/{name}'; os.makedirs(d,exist_ok=True)
+    cfg=CFG[name]; HERO[0]=cfg.get('heroine',0); reset(); d=f'{TMP}/{name}'; os.makedirs(d,exist_ok=True)
     body_tex(cfg,d+'/body.png'); face_tex(cfg,d+'/face.png')
-    m=body(cfg); h=head(cfg); m.merge(h); cfg['hairfn'](m)
+    m=body(cfg); h=head(cfg); m.merge(h); cfg['hairfn'](m); dz=HDZ if HERO[0] else 0
+    if dz: m.v=[V((p.x,p.y,p.z-dz)) for p in m.v]
     for w in m.w:
         if w is None: raise Exception('missing weight')
         t=sum(w.values())
