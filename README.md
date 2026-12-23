@@ -43,11 +43,7 @@ Auf Touchgeräten erscheinen eigene Knöpfe.
 
 Dreieckszahlen: `docs/triangle-counts.json`. Schritte bis Steam: `docs/STEAM.md`.
 
-### Matching the player to the concept drawing
-`art/reference/player.png` is the drawing. `node tools/reference.cjs fit` (dev server on port 5199) finds its stance, `node tools/reference.cjs project /art/reference/player.png <folder>` carries its painted planes over to the texture sheets of our own model, and `python art/lib/project.py <folder> art/reference` stores them. `art/build_characters.py player` merges them; build with `NO_REF=1` before projecting again. `/refview.html` shows the model in the framing of the drawing.
+### The player
+`python art/build_player.py` builds her from scratch: one closed model with its own paint, the same from every direction. `art/lib/girl_head.py` and `art/lib/girl_body.py` hold the shape in the pixels of the concept sheets (`art/reference/player.png`, `player_side_back.png`): the front drawing decides widths and heights, the side drawing depth and profile. `art/lib/girl_paint.py` paints every texel from its place on the body; nothing is projected from the drawings and no light is baked in. The script also writes the faces for blinking and smiling.
 
-The side and back sheet (`art/reference/player_side_back.png`) goes through the same steps with `VIEW=side` or `VIEW=back`; keep the results in `<folder>_side` and `<folder>_back` next to the front one, and `art/lib/project.py <folder> art/reference` joins the three.
-
-The player is one fixed model with one paint, seen the same from every direction. `heroine.fuse` joins the drawings: width and height come from the front view, depth and profile from the side view (`art/lib/views.py`), the back of the hair from the back view; closed bodies behind the hair facets keep it solid from all sides. `views.bake` paints flanks and back from the side and back drawing, `heroine.straps` carries the straps over the shoulders. `art/reference/face_paint.png` is finished by hand and is no longer written by `project.py`. `/headview.html?a=0,45,90` (also `&body`, `&full`, `&e=<camera height>`) shows her from any angle.
-
-`art/lib/front.py` then lays the front drawing on face, ear and hairband corner by corner, with one soft light for all of them, so they read as one piece.
+`/headview.html?a=0,45,90` (dev server; also `&full`, `&e=<camera height>`, `&d=<distance>`) shows her from any angle.

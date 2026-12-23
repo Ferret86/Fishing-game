@@ -1,9 +1,8 @@
-"""Builds the player and villagers: mesh, skeleton, weights, painted textures. Neutral A-pose, metres, facing -Y (glTF +Z).
+"""Builds the villagers (the player has her own script, build_player.py): mesh, skeleton, weights, painted textures. Neutral A-pose, metres, facing -Y (glTF +Z).
 usage: python art/build_characters.py [name ...]"""
 import sys, os, math, json, random
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+'/art/lib')
 from geo import *; from paint import *
-import heroine, project
 import bpy
 _shade=shade; WARM=set()
 def shade(h,k):
@@ -298,7 +297,6 @@ def fuv(p,n=None,i=0):
     s=1 if p.x>0 else -1; s=0 if abs(p.x)<1e-4 else s; x=p.x+s*.75*max(0,p.y+.055); return (min(.998,max(.002,.5+x*FS/2048)),min(.998,max(.002,1-(1.715-p.z)*FS/2048)))
 def fpx(x,z): return (1024+x*FS,(1.715-z)*FS)
 def head(cfg):
-    if cfg.get('heroine'): return heroine.head(fuv)
     m=Mesh(random.Random(6)); g=lambda x,s:math.exp(-(x/s)**2); nk=cfg.get('nose',1); jw=cfg.get('jaw',1)
     zs=[1.4315,1.428,1.438,1.448,1.458,1.466,1.472,1.478,1.486,1.4925,1.498,1.504,1.512,1.522,1.532,1.542,1.552,1.562,1.574,1.588,1.605,1.630,1.660,1.685,1.700]
     sx=[0,.075,.15,.25,.36,.48,.60,.73,.85,.94,.985,1]; bk=[(.99,.25),(.93,.5),(.78,.75),(.52,.92),(.25,.99),(0,1)]
@@ -343,9 +341,6 @@ def lock(m,pts,ws,ts,cfgcol='#ffffff',bone='head',b2=None,flat=0,sec=0,center=(0
     def huv(p,nn,i): j=i%6; q=i//6; return uvr('hair',40+((j*97+q*31+len(m.f)*13)%7)*62+(p.x+p.y)*160,60+(1.76-p.z)*1150)
     rr=random.Random(len(m.f)); cs=srgb(cfgcol)
     m.loft(rs,'body',lambda i:tuple(x*(1+rr.uniform(-.12,.14)) for x in cs),0,(1,1),huv,wt)
-
-def hair_player(m):
-    heroine.ears(m,uvr); heroine.band(m,uvr); heroine.hair(m,uvr,lambda *a,**k:lock(m,*a,**k))
 
 # ------------------------------------------------------------------ painting
 TT=[(1.035,.107,.078,.081,0),(1.070,.0935,.072,.073,-.002),(1.103,.1005,.082,.081,-.002),(1.165,.109,.091,.086,-.001),(1.226,.131,.114,.092,0),(1.292,.144,.101,.095,.002),(1.358,.130,.064,.078,.006),(1.382,.082,.050,.068,.012),(1.402,.050,.043,.051,.014)]
@@ -511,7 +506,6 @@ def body_tex(cfg,path):
 
 def face_tex(cfg,path,mode='open'):
     sk=cfg['skin']; WARM.add(sk); c=Canvas(2048,2048,sk,seed=5); F=lambda p:fpx(*p); r=c.r
-    if cfg.get('heroine'): heroine.face(c,cfg,mode,fuv,shade,mix); c.save(path); return
     lt=shade(sk,.16); dk=shade(sk,-.22); red=mix(sk,'#b5402a',.35)
     def P(pts,col,a,bl=6,mir=True,curve=False):
         for s in ((1,-1) if mir else (1,)): c.poly([F((s*x,z)) for x,z in pts],col,a,bl,curve)
@@ -616,7 +610,6 @@ def hair_pip(m):
 
 ORG=dict
 CFG={
- 'player':ORG(heroine=1,skin='#9d6242',hair='#262429',top=ORG(k='tank',c='#454274'),bottom=ORG(c='#8193a1',denim=1),hairfn=hair_player,shoe='#d25a22',modes=1),
  'bruno':ORG(skin='#cf9470',hair='#e9e2d6',brow='#d6cdbf',iris='#3f5f73',lipU='#96503f',lipL='#b8695a',wrinkle=1,bulk=1.2,belly=.055,leg=1.12,arm=1.22,hip=1.1,crop=0,flat=1,nose=1.35,jaw=1.12,trouser=1,boot=1,
    top=ORG(k='shirt',c='#efe4d0',stripe='#38598a',sleeve=.60,apron='#d8582a',collar='#38598a'),bottom=ORG(c='#3b4258',apron='#d8582a'),shoe='#4a3a33',toe='#4a3a33',extra='#2f6f7c',hairfn=hair_bruno,hairline=[(0,1.70),(.21,1.70),(.21,1.72)]),
  'maren':ORG(skin='#b87a58',hair='#dcd8d8',brow='#b9b2b4',iris='#4a5a48',wrinkle=1,bulk=1.08,belly=.018,crop=0,flat=1,arm=1.2,skirt=1,trouser=1,boot=1,leg=.95,
@@ -638,27 +631,11 @@ def rig(name,ob):
     for k,(p,h,t) in BONES.items():
         if p: ad.edit_bones[k].parent=ad.edit_bones[p]
     bpy.ops.object.mode_set(mode='OBJECT'); ob.parent=ao_; mod=ob.modifiers.new('rig','ARMATURE'); mod.object=ao_; return ao_
-_g=lambda *k,dx=0:[(max(0,RG[q][0]-dx),RG[q][1],RG[q][2],RG[q][3]) for q in k]
-GROUPS=dict(body=[_g('torsoF','torsoB'),_g('shortsF','shortsB'),_g('arm'),_g('leg'),_g('hand'),_g('ear'),_g('shoeF','shoeS')],bodyR=[_g('arm',dx=768),_g('leg',dx=768),_g('hand',dx=768),_g('shoeF','shoeS',dx=768)],face=[[(0,0,2048,2048)]])
-def split_right(m,d):
-    """her right arm, hand, leg and shoe get their own sheet, because the drawing lights both sides differently"""
-    Image.open(d+'/body.png').crop((768,0,2048,2048)).save(d+'/bodyR.png')
-    for i,f in enumerate(m.f):
-        u=[(a*A,(1-b)*A) for a,b in m.uv[i]]
-        if m.mat[i]=='body' and sum(m.v[k].x for k in f)<0 and all(x>=1518 or (y>=1280 and x>=768) for x,y in u): m.mat[i]='bodyR'; m.uv[i]=[((x-768)/1280,1-y/A) for x,y in u]
 def build(name):
     cfg=CFG[name]; HERO[0]=cfg.get('heroine',0); reset(); d=f'{TMP}/{name}'; os.makedirs(d,exist_ok=True)
     body_tex(cfg,d+'/body.png'); face_tex(cfg,d+'/face.png')
     m=body(cfg); h=head(cfg); n0=len(m.f); m.merge(h); m.skull=(n0+h.skull[0],h.skull[1]) if HERO[0] else None; m.skin_uv,m.ring=getattr(h,'skin_uv',None),getattr(h,'ring',0); cfg['hairfn'](m); dz=HDZ if HERO[0] else 0
-    names=['body','face']; ref=f'{R}/art/reference/%s_paint.png'
-    if HERO[0]:
-        views=heroine.PS.shape(m,HDZ,RG,mids=MIDS); m.v=heroine.fuse(m,views); heroine.facets(m,0,[i for i,q in enumerate(m.mat) if q=='hair']); split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
-        heroine.hair_sheet(f'{R}/art/reference/player.png',f'{R}/art/reference/player_side_back.png',d+'/hair.png')
-        for n in names:
-            if os.path.exists(ref%n) and not os.environ.get('NO_REF'): project.merge(f'{d}/{n}.png',ref%n,GROUPS[n])
-    if HERO[0]:
-        sh=d+'/side_back.jpg'; heroine.PS.sheet(f'{R}/art/reference/player_side_back.png',sh,heroine.PS.expression)
-        if not os.environ.get('NO_REF'): heroine.PS.bake(m,views,d,['body','bodyR'],sh); heroine.straps(m,d,['body','bodyR'],HDZ); import front; front.paint(m,heroine.uvp,d,f'{R}/art/reference/player.png',m.front); names.append('front')
+    names=['body','face']
     if dz: m.v=[V((p.x,p.y,p.z-dz)) for p in m.v]
     for w in m.w: (w or {}).pop('_s',None); (w or {}).pop('_b',None)
     for w in m.w:
@@ -670,8 +647,6 @@ def build(name):
     # measure after real triangulation
     me=ob.data; me.calc_loop_triangles(); n=len(me.loop_triangles)
     export(f'{R}/public/assets/{name}.glb',f'{R}/art/blend/{name}.blend')
-    if cfg.get('modes'):
-        for md in ('blink','happy'): face_tex(cfg,f'{d}/{md}.png',md); project.expression(d+'/face.png',d+'/face0.png',f'{d}/{md}.png',f'{d}/{md}.png'); Image.open(f'{d}/{md}.png').save(f'{R}/public/assets/{name}_{md}.jpg',quality=90)
     print(f'TRIS {name}: {n} triangles, {len(BONES)} bones, {os.path.getsize(f"{R}/public/assets/{name}.glb")//1024} KB'); return n
 if __name__=='__main__':
     names=sys.argv[1:] or list(CFG); res={n:build(n) for n in names}
