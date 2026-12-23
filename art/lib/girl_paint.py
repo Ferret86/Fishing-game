@@ -36,7 +36,7 @@ class Layer:
             for j in range(6): t=(i+j/6)/(n-1); x=q[i][0]+(q[i+1][0]-q[i][0])*j/6; y=q[i][1]+(q[i+1][1]-q[i][1])*j/6; r=ww(t)*K/2; d.ellipse((x-r,y-r,x+r,y+r),fill=255)
         s.put(m.filter(ImageFilter.GaussianBlur(blur*K)) if blur else m,col,k)
 # the front drawing shows the head turned, bowed and tilted; measured from eyes, brows, nose, mouth and chin
-POSE=dict(yaw=math.radians(14.03),pitch=math.radians(0.96),roll=math.radians(3.53),s=1.1534,u0=482.89,v0=181.54)
+POSE=dict(yaw=math.radians(11.06),pitch=math.radians(-0.42),roll=math.radians(2.11),s=1.1534,u0=479.49,v0=180.32)
 def T5(p): return [(320+a/5,30+b/5) for a,b in p]          # features are traced on a five times enlarged cut-out
 def drawn(P):
     x,y,z=P[:,0],P[:,1]-252,262-P[:,2]; q=POSE; c,n=math.cos(q['yaw']),math.sin(q['yaw']); h=x*c+y*n; d=-y*c+x*n; v=z*math.cos(q['pitch'])+d*math.sin(q['pitch']); a,b=math.cos(q['roll']),math.sin(q['roll'])
@@ -44,12 +44,13 @@ def drawn(P):
 MARK=[((0,190,222),(722,538)),((0,179.5,297),(724,957)),((0,196,334),(768,1176)),((0,180,291),(717,908)),((0,172,278.5),(712,851)),
  ((56,225.5,244.2),(1068,630)),((-56,225.5,244.2),(460,665)),((16.8,205.3,257.4),(833,729)),((-16.8,205.3,257.4),(652,742)),((30,205.5,294.8),(925,928)),((-30,205.5,294.8),(598,962)),
  ((14,191.2,225.9),(803,554)),((-14,191.2,225.9),(640,565)),((16.5,187,281.5),(818,858)),((-16.5,187,281.5),(640,855))]
+HOLD=np.array([.5,.3,.5,1,1,.25,.25,.25,.25,.2,.2,1,1,1,1])   # how far each mark follows the mesh; eyes and smile keep the slant they have on the drawing
 _K=[None]
 def onto(P):
-    """place on the front drawing for points of the head: the measured pose plus a small, smooth correction that hits every landmark"""
+    """place on the front drawing for points of the head: the measured pose plus a small, smooth correction that keeps the nose on its corners"""
     if _K[0] is None:
         from scipy.interpolate import RBFInterpolator
-        A=np.array([m[0] for m in MARK]+[(x,230,y) for x in (-62,0,62) for y in (165,350)]+[(-64,270,260),(64,270,260)],float); u,v=drawn(A); t=np.array(T5([m[1] for m in MARK])); D=np.zeros((len(A),2)); D[:len(t)]=t-np.c_[u,v][:len(t)]; _K[0]=RBFInterpolator(A[:,[0,2]],D,kernel='thin_plate_spline')
+        A=np.array([m[0] for m in MARK]+[(x,230,y) for x in (-62,0,62) for y in (165,350)]+[(-64,270,260),(64,270,260)],float); u,v=drawn(A); t=np.array(T5([m[1] for m in MARK])); D=np.zeros((len(A),2)); D[:len(t)]=(t-np.c_[u,v][:len(t)])*HOLD[:,None]; _K[0]=RBFInterpolator(A[:,[0,2]],D,kernel='thin_plate_spline')
     u,v=drawn(P); d=_K[0](P[:,[0,2]]); return u+d[:,0],v+d[:,1]
 EYE={1:dict(lid=[(831,730),(842,694),(862,655),(893,623),(940,606),(990,606),(1030,624)],wing=[(1068,629),(1046,662),(1024,694)],white=[(836,729),(850,694),(872,664),(905,642),(955,634),(1000,642),(1026,666),(1014,697),(984,722),(944,733),(886,735)],iris=(918,684),hi=(948,657),crease=[(858,626),(890,596),(945,581),(1000,588),(1044,612)],brow=[(808,525),(974,480),(1008,498),(1068,556),(985,530),(798,583)],
   shut=[(836,715),(868,735),(915,745),(965,738),(1010,714),(1064,668)],fold=[(858,662),(905,642),(960,641),(1010,662)],smile=[(838,728),(862,690),(900,664),(945,658),(990,674),(1022,700),(1058,712)],bag=[(870,766),(925,774),(985,760)],blush=(1005,820)),
@@ -120,7 +121,7 @@ def cloth_top(P):
     c=stroke(c,SKIN*.80,np.where(fr,seg(ax,sy,[(9,397),(24,392),(46,384)]),99),2.2,.55)      # collarbone
     c=over(c,TOP,a); e=np.minimum(np.where(fr,seg(ax,sy,[(49,366),(48,374),(47.5,391),(46,410),(43.5,424),(36,431),(0,434.6)]),seg(ax,sy,[(48,366),(43,390),(38,410),(34,421),(24,429),(0,433.5)])),np.abs(xo-ax)); c=over(c,TOP*.78,a*(1-ss(.8,1.5,e))*(sy<480)); return stroke(c,TOP*.74,np.abs(sy-566.2),1.0,.8)
 def belly(P):
-    ax,sx,sy=np.abs(P[:,0]),P[:,1],P[:,2]; c=np.repeat(SKIN[None],len(P),0); c=over(c,SKIN*.62,.75*(1-ss(571,580,sy))*(sy>560)); f=sx<240
+    ax,sx,sy=np.abs(P[:,0]),P[:,1],P[:,2]; c=np.repeat(SKIN[None],len(P),0); c=over(c,SKIN*.62,.75*(1-ss(571,580,sy))*(sy>560)); f=sx<240; c=over(c,SKIN*.6,.9*(1-ss(338,368,sy+(sx-250)*.35))*(1-ss(272,300,sx)))   # shade of the chin on the neck
     return over(c,SKIN*.55,f*(1-ss(.8,1.25,np.hypot(P[:,0]/2.3,(sy-605)/6.2))))
 def CV(o):
     """pocket curve on the side drawing, moved outward by o"""
@@ -154,7 +155,7 @@ def shoe(P):
     r=np.hypot((sx-284)/13.6,(sy-1294)/15.8); sidew=np.abs(w)>12; c=over(c,SHOE*.78,sidew*(1-ss(1.06,1.10,r))); return over(c,CREAM,sidew*(1-ss(.98,1.02,r)))
 def flat(col): return lambda P:np.repeat(np.asarray(col,float)[None],len(P),0)
 def sole(P): c=flat(CREAM)(P); return stroke(c,CREAM*.80,np.abs(P[:,2]-1346.5),1.4)
-def neck(P): c=flat(SKIN)(P); return over(c,SKIN*.60,.9*(1-ss(330,356,P[:,2]+(P[:,1]-250)*.3))*(1-ss(272,300,P[:,1])))
+def neck(P): c=flat(SKIN)(P); return over(c,SKIN*.60,.9*(1-ss(338,368,P[:,2]+(P[:,1]-250)*.35))*(1-ss(272,300,P[:,1])))
 def hem(P): return flat(HEM)(P)
 def band(P): return flat(BAND)(P)
 FN=dict(cap=flat(SKIN*.80),top=cloth_top,skin2=belly,denim=denim,shoe=shoe,sole=sole,neck=neck,hem=hem,band=band,hair=flat(HAIR),lining=flat(LINING),arm=flat(SKIN),hand=flat(SKIN),leg=flat(SKIN),ear=flat(SKIN),cup=flat(SKIN*.72))

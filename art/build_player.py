@@ -78,12 +78,12 @@ def smart_uv(V_,F,idx,size,margin=4):
 def build():
     reset(); d=f'{BC.TMP}/player'; os.makedirs(d,exist_ok=True); V_,F,T,L=mesh(); NP=planes(V_,F,L); tone=lambda i:1 if L[i] is None or T[i] in ('sole','shoe') or L[i][0]=='~' else 1+(.10*NP[i][0][2]-.11*abs(NP[i][0][0]))*(.35 if 'digit' in L[i] else 1); A=np.array(V_,float); FS=2048; BS=2048
     ff=[i for i,t in enumerate(T) if t=='skin']; bb=[i for i,t in enumerate(T) if t not in('skin','hair')]; UV=[None]*len(F)
-    fu=np.array([[face_uv(V_[k]) for k in F[i]] for i in ff]); under=lambda i:np.mean([V_[k][1] for k in F[i]])>236 and np.mean([V_[k][2] for k in F[i]])>309
-    for j,i in enumerate(ff):
-        if under(i): fu[j]=[(1024+V_[k][0]*4,1500+V_[k][1]*1.5) if 0 else (300+V_[k][0]*4,1990-(V_[k][1]-190)*1.0) for k in F[i]]
+    fu=np.array([[face_uv(V_[k]) for k in F[i]] for i in ff])
+    for j,i in enumerate(ff):   # the floor of the jaw gets its own strip along the top, or its paint would show through on the chin
+        if 'under' in (L[i] or ''): fu[j]=[(1024+V_[k][0]*6,6+(V_[k][1]-185)*.4) for k in F[i]]
     fp=np.array([[A[k] for k in F[i]] for i in ff])
     for mode,out in (('open',d+'/face.png'),('blink',f'{R}/public/assets/player_blink.jpg'),('happy',f'{R}/public/assets/player_happy.jpg')):
-        Q=PT.features(mode); im=PT.raster(FS,ff,fu,fp,lambda i,P:PT.face(P,Q)*tone(ff[i]),PT.SKIN); im.save(out,**({'quality':92} if out.endswith('jpg') else {}))
+        Q=PT.features(mode); im=PT.raster(FS,ff,fu,fp,lambda i,P:PT.face(P,Q)*tone(ff[i])*(1.17 if 'jaw' in (L[ff[i]] or '') else 1),PT.SKIN); im.save(out,**({'quality':92} if out.endswith('jpg') else {}))
     su=smart_uv(V_,F,bb,BS); bu=np.array([[(a*BS,(1-b)*BS) for a,b in u] for u in su]); PT.raster(BS,bb,bu,np.array([[A[k] for k in F[i]] for i in bb]),lambda i,P:PT.FN[T[bb[i]]](P)*tone(bb[i]),PT.SKIN).save(d+'/body.png')
     for j,i in enumerate(ff): UV[i]=[(a/FS,1-b/FS) for a,b in fu[j]]
     for j,i in enumerate(bb): UV[i]=su[j]
