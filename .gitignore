@@ -3,3 +3,4 @@ dist/
 release/
 *.blend1
 __pycache__/
+.claude/worktrees/
