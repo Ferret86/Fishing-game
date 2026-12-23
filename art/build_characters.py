@@ -3,6 +3,7 @@ usage: python art/build_characters.py [name ...]"""
 import sys, os, math, json, random
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+'/art/lib')
 from geo import *; from paint import *
+import heroine
 import bpy
 _shade=shade; WARM=set()
 def shade(h,k):
@@ -58,6 +59,7 @@ def body(cfg):
        (1.103,.1005,.082,.081,-.002),(1.165,.109,.091,.086,-.001),(1.226,.131,.114,.092,0),(1.292,.144,.101,.095,.002),(1.358,.130,.064,.078,.006),
        (1.382,.082,.050,.068,.012),(1.402,.050,.043,.051,.014),(1.44,.0435,.040,.046,.011),(1.50,.0435,.038,.045,.006)]
     if not cfg.get('crop',1): T[3]=(1.098,.103,.082,.077,-.002); T[4]=(1.10,.104,.083,.078,-.002); T[0]=(.96,.150,.098,.108,.003) if not cfg.get('tuck') else (.96,.115,.075,.085,0); T[1]=(1.0,.130,.094,.098,.002)
+    if cfg.get('heroine'): T[-3]=(1.402,.0465,.042,.050,.013); T[-2]=(1.44,.0425,.038,.046,.011); T[-1]=(1.50,.0415,.036,.045,.006)
     if cfg.get('flat'): T[6]=(1.226,.132,.098,.091,0); T[7]=(1.292,.146,.095,.095,.002)
     vs=[]; ws=[]
     for k,(z,w,f,b,cy) in enumerate(T):
@@ -245,6 +247,7 @@ def fuv(p,n=None,i=0):
     s=1 if p.x>0 else -1; s=0 if abs(p.x)<1e-4 else s; x=p.x+s*.75*max(0,p.y+.055); return (min(.998,max(.002,.5+x*FS/2048)),min(.998,max(.002,1-(1.715-p.z)*FS/2048)))
 def fpx(x,z): return (1024+x*FS,(1.715-z)*FS)
 def head(cfg):
+    if cfg.get('heroine'): return heroine.head(fuv)
     m=Mesh(random.Random(6)); g=lambda x,s:math.exp(-(x/s)**2); nk=cfg.get('nose',1); jw=cfg.get('jaw',1)
     zs=[1.4315,1.428,1.438,1.448,1.458,1.466,1.472,1.478,1.486,1.4925,1.498,1.504,1.512,1.522,1.532,1.542,1.552,1.562,1.574,1.588,1.605,1.630,1.660,1.685,1.700]
     sx=[0,.075,.15,.25,.36,.48,.60,.73,.85,.94,.985,1]; bk=[(.99,.25),(.93,.5),(.78,.75),(.52,.92),(.25,.99),(0,1)]
@@ -291,29 +294,7 @@ def lock(m,pts,ws,ts,cfgcol='#ffffff',bone='head',b2=None,flat=0,sec=0,center=(0
     m.loft(rs,'body',lambda i:tuple(x*(1+rr.uniform(-.12,.14)) for x in cs),0,(1,1),huv,wt)
 
 def hair_player(m):
-    L=lambda *a,**k:lock(m,*a,**k)
-    # few, big, wedge-shaped locks. sweep to her right: crown, bang, side, and one hanging behind the cheek
-    L([(.034,-.004,1.676),(-.008,-.018,1.703),(-.066,-.028,1.702),(-.146,-.034,1.668),(-.206,-.036,1.634)],[.036,.070,.078,.062,.016],[.016,.028,.034,.028,.007],b2='hair1')
-    L([(.014,-.066,1.668),(-.020,-.090,1.668),(-.062,-.112,1.624),(-.094,-.118,1.576),(-.122,-.108,1.520)],[.018,.044,.062,.046,.004],[.012,.024,.029,.023,.003],b2='hair1')
-    L([(-.050,-.040,1.640),(-.116,-.060,1.628),(-.164,-.064,1.588),(-.186,-.060,1.546),(-.204,-.054,1.498)],[.040,.066,.074,.060,.005],[.016,.030,.032,.026,.004],b2='hair1')
-    L([(-.066,.004,1.640),(-.106,-.006,1.590),(-.128,-.016,1.535),(-.128,-.022,1.490),(-.100,-.030,1.424)],[.050,.074,.078,.064,.004],[.016,.026,.026,.022,.004],b2='hair2')
-    # her left, behind the band: three blunt chunks
-    L([(.000,.016,1.682),(.040,.020,1.698),(.082,.026,1.676),(.110,.032,1.632),(.106,.038,1.590)],[.044,.068,.072,.064,.036],[.018,.030,.036,.032,.016])
-    L([(.078,.040,1.634),(.110,.046,1.600),(.130,.050,1.556),(.112,.050,1.512),(.088,.046,1.494)],[.044,.066,.068,.052,.026],[.022,.036,.038,.030,.014])
-    L([(.070,.052,1.548),(.090,.054,1.512),(.086,.050,1.474),(.062,.046,1.450)],[.044,.052,.046,.024],[.022,.030,.028,.014])
-    # back
-    L([(.006,.040,1.676),(.036,.096,1.664),(.056,.128,1.610),(.060,.132,1.552),(.044,.112,1.478)],[.050,.072,.074,.062,.012],[.016,.026,.030,.026,.008])
-    L([(-.034,.036,1.676),(-.050,.092,1.666),(-.064,.128,1.610),(-.066,.134,1.546),(-.056,.108,1.446)],[.050,.074,.076,.064,.006],[.016,.028,.032,.027,.005],b2='hair2')
-    L([(-.076,.046,1.652),(-.108,.060,1.612),(-.122,.066,1.556),(-.112,.064,1.500),(-.080,.054,1.440)],[.046,.070,.074,.060,.006],[.016,.026,.028,.024,.004],b2='hair2')
-    L([(0,.092,1.590),(-.004,.118,1.540),(-.002,.112,1.488),(.004,.092,1.440)],[.054,.062,.050,.010],[.016,.024,.022,.008])
-    # hairband
-    rs=[]
-    for i in range(15):
-        a=math.radians(-38+i*(38+88)/14); ca=max(0,math.cos(a)); x=.0900*math.sin(a); z=1.554+.1090*ca; y=.010-.0720*ca**.8
-        c=V((x,y,z)); o=V((math.sin(a)*1.05,-.80*ca,ca*.62)).normalized(); t=V((math.cos(a),.05*math.sin(a),-math.sin(a)*.9)).normalized(); s=o.cross(t).normalized(); s=s if s.y<0 else -s; w=.0240-.0070*sstep(45,88,math.degrees(a)); c+=o*.0035
-        if a<0: c-=o*.004
-        rs.append([c+s*w-o*.004,c+s*w+o*.0045,c+s*.3*w+o*.0075,c-s*.4*w+o*.0075,c-s*w+o*.0045,c-s*w-o*.004])
-    m.loft(rs,'body',lambda i:(1,1,1),.12,(1,1),lambda p,n,i:uvr('band',128+p.x*1100,64+(p.y+.02)*900),[{'head':1}]*(15*6))
+    heroine.ears(m,uvr); heroine.band(m,uvr); heroine.hair(m,uvr,lambda *a,**k:lock(m,*a,**k))
 
 # ------------------------------------------------------------------ painting
 TT=[(1.035,.107,.078,.081,0),(1.070,.0935,.072,.073,-.002),(1.103,.1005,.082,.081,-.002),(1.165,.109,.091,.086,-.001),(1.226,.131,.114,.092,0),(1.292,.144,.101,.095,.002),(1.358,.130,.064,.078,.006),(1.382,.082,.050,.068,.012),(1.402,.050,.043,.051,.014)]
@@ -462,6 +443,7 @@ def body_tex(cfg,path):
 
 def face_tex(cfg,path,mode='open'):
     sk=cfg['skin']; WARM.add(sk); c=Canvas(2048,2048,sk,seed=5); F=lambda p:fpx(*p); r=c.r
+    if cfg.get('heroine'): heroine.face(c,cfg,mode,fuv,shade,mix); c.save(path); return
     lt=shade(sk,.16); dk=shade(sk,-.22); red=mix(sk,'#b5402a',.35)
     def P(pts,col,a,bl=6,mir=True,curve=False):
         for s in ((1,-1) if mir else (1,)): c.poly([F((s*x,z)) for x,z in pts],col,a,bl,curve)
@@ -566,7 +548,7 @@ def hair_pip(m):
 
 ORG=dict
 CFG={
- 'player':ORG(skin='#935b39',hair='#29282d',top=ORG(k='tank',c='#433d70'),bottom=ORG(c='#8599a8',denim=1),hairfn=hair_player,shoe='#d25a22',modes=1),
+ 'player':ORG(heroine=1,skin='#995836',hair='#262429',top=ORG(k='tank',c='#433d70'),bottom=ORG(c='#8599a8',denim=1),hairfn=hair_player,shoe='#d25a22',modes=1),
  'bruno':ORG(skin='#cf9470',hair='#e9e2d6',brow='#d6cdbf',iris='#3f5f73',lipU='#96503f',lipL='#b8695a',wrinkle=1,bulk=1.2,belly=.055,leg=1.12,arm=1.22,hip=1.1,crop=0,flat=1,nose=1.35,jaw=1.12,trouser=1,boot=1,
    top=ORG(k='shirt',c='#efe4d0',stripe='#38598a',sleeve=.60,apron='#d8582a',collar='#38598a'),bottom=ORG(c='#3b4258',apron='#d8582a'),shoe='#4a3a33',toe='#4a3a33',extra='#2f6f7c',hairfn=hair_bruno,hairline=[(0,1.70),(.21,1.70),(.21,1.72)]),
  'maren':ORG(skin='#b87a58',hair='#dcd8d8',brow='#b9b2b4',iris='#4a5a48',wrinkle=1,bulk=1.08,belly=.018,crop=0,flat=1,arm=1.2,skirt=1,trouser=1,boot=1,leg=.95,

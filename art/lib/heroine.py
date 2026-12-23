@@ -1,0 +1,200 @@
+"""Head, ear, hair and hairband of the player character.
+Every silhouette point is given as (U,V) on the concept drawing (its head region enlarged to 1650x1500) and cast
+through a reconstruction of the drawing's camera onto a plane of the head, so the model lands on the drawn edges.
+Head space: x = her left, -y = forwards, z = up."""
+import math
+from geo import *
+TH=math.radians(18); SX=-.0229; CY,CT=.87,.845; K=math.tan(math.radians(11))/768; D=768*.00118/math.tan(math.radians(11))
+_f=V((0,CT-CY,-D)).normalized(); _r=V((1,0,0)); _u=_r.cross(_f)
+_c,_s=math.cos(TH),math.sin(TH)
+def _loc(p): X,Y,Z=p; X=X-SX; return V((X*_c+Z*_s, X*_s-Z*_c, Y))       # viewer space -> head space
+def _view(p): return V((p[0]*_c+p[1]*_s+SX, p[2], p[0]*_s-p[1]*_c))
+EYE=_loc((0,CY,D))
+def ray(U,V_):
+    d=_f+_r*((300+U/5-512)*K)+_u*((768-V_/5)*K); p=_loc(tuple(V((0,CY,D))+d)); return (p-EYE).normalized()
+def py(U,V_,y): d=ray(U,V_); return EYE+d*((y-EYE.y)/d.y)
+def px(U,V_,x): d=ray(U,V_); return EYE+d*((x-EYE.x)/d.x)
+def pz(U,V_,Z):
+    """point on the drawing at distance Z in front of (+) or behind (-) the head axis, seen by the viewer"""
+    n=V((_s,-_c,0)); d=ray(U,V_); return EYE+d*((Z-EYE.dot(n))/d.dot(n))
+def uvp(p):
+    v=_view(p)-V((0,CY,D)); t=v.dot(_f); return ((512+v.dot(_r)/t/K-300)*5,(768-v.dot(_u)/t/K)*5)
+def zat(V_,x,y):
+    lo,hi=1.3,1.8
+    for _ in range(40):
+        m=(lo+hi)/2
+        if uvp((x,y,m))[1]>V_: lo=m
+        else: hi=m
+    return lo
+#      centre            nose plane          nose side / chin     inner cheek         outer cheek         side plane          in front of ear
+ROWS=[[(0,-.0755,1328),(.009,-.0755,1327),(.0178,-.074,1322),(.034,-.066,1284),(.048,-.056,1234),(.0615,-.043,1172),(.074,-.010,1048)],
+ [(0,-.0825,1237),(.010,-.082,1236),(.021,-.079,1230),(.040,-.071,1195),(.060,-.060,1150),(.0735,-.0445,1095),(.0785,-.010,990)],
+ [(0,-.0915,1140),(.010,-.0905,1136),(.021,-.0875,1128),(.0425,-.0775,1092),(.0655,-.0650,1062),(.0815,-.0455,1025),(.0805,-.008,935)],
+ [(0,-.0940,1062),(.008,-.0932,1056),(.0205,-.0885,1026),(.043,-.0825,1000),(.067,-.0705,985),(.0862,-.0460,970),(.0810,-.006,880)],
+ [(0,-.1125,1003),(.0125,-.1085,1002),(.0205,-.0915,988),(.041,-.0850,960),(.066,-.0730,940),(.0870,-.0465,905),(.0812,-.004,830)],
+ [(0,-.1010,900),(.0075,-.0988,900),(.0165,-.0875,895),(.038,-.0830,890),(.065,-.0740,882),(.0862,-.0465,852),(.0812,-.003,780)],
+ [(0,-.0935,800),(.0085,-.0922,796),(.021,-.0862,788),(.040,-.0825,800),(.066,-.0720,790),(.0852,-.0455,770),(.0812,-.002,700)],
+ [(0,-.0975,700),(.0095,-.0970,700),(.021,-.0950,695),(.042,-.0900,655),(.0655,-.0755,665),(.0835,-.0455,675),(.0815,-.002,620)],
+ [(0,-.0960,570),(.012,-.0955,570),(.024,-.0930,565),(.044,-.0850,552),(.063,-.0680,560),(.0790,-.0410,580),(.0815,.000,520)],
+ [(0,-.0850,440),(.012,-.0845,440),(.024,-.0810,445),(.042,-.0720,452),(.059,-.0550,470),(.0730,-.0330,490),(.0790,.003,430)],
+ [(0,-.0600,330),(.012,-.0590,330),(.022,-.0565,332),(.036,-.0490,338),(.048,-.0370,350),(.0580,-.0200,372),(.0620,.006,335)]]
+BACK=[(.78,.040),(.42,.070),(0,.078)],[(.90,.050),(.55,.088),(0,.099)]
+def head(fuv,crown=True):
+    m=Mesh(random.Random(6)); rows=[]
+    U0=[(0,-.040,1.4335),(.006,-.040,1.4335),(.013,-.039,1.434),(.024,-.036,1.437),(.035,-.030,1.442),(.043,-.022,1.450),(.051,.004,1.462),(.046,.030,1.462),(.028,.045,1.462),(0,.050,1.462)]
+    rows.append([V(p) for p in U0])
+    for i,r in enumerate(ROWS):
+        P=[V((x,y,zat(v,x,y))) for x,y,v in r]; k=min(1,i/3); w=P[-1].x; z=P[-1].z
+        s=1 if i<8 else (.96,.90,.72)[i-8]
+        for (a,b),(c,d) in zip(*BACK): P.append(V((w*lerp(a,c,k),lerp(b,d,k)*s,z+(0 if i<8 else .004*(i-7)))))
+        rows.append(P)
+    rows.append([V((p.x*.42,p.y*.35,1.690)) for p in rows[-1]])
+    n=len(rows[0]); full=[r+[V((-p.x,p.y,p.z)) for p in r[-2:0:-1]] for r in rows]; N=len(full[0]); vs=[p for r in full for p in r]
+    fs=[]
+    for i in range(len(full)-1):
+        for j in range(N):
+            a,b,c,d=i*N+j,i*N+(j+1)%N,(i+1)*N+(j+1)%N,(i+1)*N+j
+            # split quads along the shorter, convex diagonal, mirrored on both sides, so the facets are symmetrical
+            fs+=[(a,b,c),(a,c,d)] if (j<N//2)==(i in (1,2,5,6)) else [(a,b,d),(b,c,d)]
+    if fnormal([vs[k] for k in fs[8*N*2]]).y>0: fs=[f[::-1] for f in fs]
+    top=[(len(full)-1)*N+j for j in range(N)]; fs.append(top if fnormal([vs[k] for k in top]).z>0 else top[::-1])
+    # broad planes stay crisp; only the lids and lips are blended a little
+    # scalp under and behind the band is hair-coloured, everything else uses the face sheet
+    def scalp(f): c=sum((vs[k] for k in f),V())/len(f); return (c.z>1.598 and c.y>-.040) or (c.z>1.505 and c.y>-.004) or (c.z>1.47 and c.y>.045)
+    w=[{'head':1}]*len(vs); m.add(vs,[f for f in fs if not scalp(f)],'face',fuv,'#ffffff',.34,w); m.add(vs,[f for f in fs if scalp(f)],'body',lambda p,n,i:(.10+p.x*.2,1-(1400+(1.76-p.z)*600)/2048),'#d8d4dc',.34,w); return m
+def poly(m,vs,fs,mat,uv,col,sm,w,inside):
+    """closed facet body: every face is turned to look away from `inside`"""
+    P=[V(p) for p in vs]; o=[]
+    for f in fs:
+        c=sum((P[k] for k in f),V())/len(f); q=inside(c) if callable(inside) else V(inside); o.append(f if fnormal([P[k] for k in f]).dot(c-q)>0 else f[::-1])
+    if col=='lit':   # hair: painted light from above and her right, so neighbouring facets separate clearly
+        k=[fnormal([P[q] for q in f]).dot(V((-.45,-.35,.82))) for f in o]; col=lambda i:(lambda t:(t,t,t*1.02))(.62+.62*max(0,.5+.5*k[i])**1.3)
+    m.add(P,o,mat,uv,col,sm,w)
+def ears(m,uvr):
+    """angled shell: base on the skull, sharp rim, carved bowl"""
+    out=[(1286,792,-.022),(1330,770,-.012),(1372,764,-.002),(1398,800,.006),(1409,890,.010),(1388,960,.004),(1345,1005,-.008),(1300,1042,-.022),(1243,1041,-.043),(1258,985,-.036),(1272,900,-.029)]
+    bowl=[(1312,826),(1345,808),(1374,797),(1381,815),(1386,862),(1366,890),(1343,908),(1338,940),(1292,966),(1288,925),(1298,878)]
+    sk=lambda p,n,i:uvr('leg',132+(p.y+.02)*900,150+(1.6-p.z)*900)
+    for sd in (1,-1):
+        A=[py(*q) for q in out]; n=len(A); B=[py(u,v,q[2]+.0035) for (u,v),q in zip(bowl,out)]; base=[V((.074,p.y+.012,p.z)) for p in A]; mid=py(1330,880,.008)
+        vs=[V((sd*p.x,p.y,p.z)) for p in base+A+B+[mid]]; r=lambda a,b:[(a+i,a+(i+1)%n,b+(i+1)%n,b+i) for i in range(n)]; w=[{'head':1}]*len(vs)
+        cols=lambda i:'#ffffff' if i<n else ('#fff2ea' if i<2*n else ('#c9aa9e' if (i-2*n) in (0,1,2,3) else '#a9877b'))
+        poly(m,vs,r(0,n)+r(n,2*n),'body',sk,cols,.12,w,(sd*.084,.0,1.53))
+        poly(m,vs[2*n:],[(i,(i+1)%n,n) for i in range(n)],'body',sk,lambda i:cols(2*n+i),.12,w[2*n:],(sd*.055,.045,1.53))
+        # the little fold in front of the bowl
+        F=[py(1290,935,-.029),py(1314,905,-.020),py(1326,945,-.014),py(1296,975,-.026),py(1303,935,-.010)]; poly(m,[V((sd*p.x,p.y,p.z)) for p in F],[(0,1,2,3),(0,1,4),(1,2,4),(2,3,4),(3,0,4)],'body',sk,'#e9d3c8',.1,[{'head':1}]*5,(sd*.084,.01,1.52))
+BB=[(924,219,-.030),(1050,232,-.027),(1135,260,-.024),(1265,360,-.017),(1330,455,-.012),(1366,540,-.008),(1383,640,-.004),(1366,772,-.004)]
+BF=[(872,380,-.0735),(965,393,-.0725),(1065,437,-.0690),(1180,522,-.0580),(1232,580,-.0520),(1268,632,-.0465),(1300,712,-.0405),(1313,777,-.0370)]
+def band(m,uvr):
+    b=[py(*q) for q in BB]; f=[py(*q) for q in BF]; b[0].x=f[0].x=0
+    b=[V((-p.x,p.y,p.z)) for p in b[:0:-1]]+b; f=[V((-p.x,p.y,p.z)) for p in f[:0:-1]]+f; c0=V((0,.0,1.56)); rs=[]
+    for p,q in zip(b,f):
+        o=((p+q)/2-c0); o.y*=.6; o.normalize(); rs.append([q-o*.0055,q+o*.0005,q*.86+p*.14+o*.0035,q*.12+p*.88+o*.0035,p+o*.0002,p-o*.012])
+    m.loft(rs,'body',lambda i:srgb('#b8806a' if i%6==0 else '#ffffff'),.22,(1,1),lambda p,n,i:uvr('band',128+p.x*1100,64+(p.y+.03)*900),[{'head':1}]*(6*len(rs)))
+def lock(m,uvr,out,ridge,fr,back,b2=None,tip=()):
+    """hair wedge: drawn outline (U,V,Z), drawn inner ridge points, explicit front facets, and a hidden back ridge"""
+    P=[pz(*q) for q in out+ridge+back]; n=len(out); r=len(ridge); k=len(back); fs=list(fr); g=n+r
+    if k==1: fs+=[(i,(i+1)%n,g) for i in range(n)]
+    else:
+        near=[min(range(k),key=lambda j:(P[i]-P[g+j]).length) for i in range(n)]
+        for i in range(n):
+            a,b=near[i],near[(i+1)%n]; fs.append((i,(i+1)%n,g+a)); 
+            if a!=b: fs.append(((i+1)%n,g+b,g+a))
+    c=sum(P,V())/len(P); w=[{'head':1} for _ in P]
+    if b2:
+        for t,a in tip: w[t]={'head':1-a,b2:a}
+    B=len(m.f)
+    def huv(p,nn,i): return uvr('hair',30+((i*97+B*13)%7)*60+(p.x+p.y)*160,60+(1.76-p.z)*1150)
+    poly(m,P,fs,'body',huv,'lit',0,w,c)
+def hair(m,uvr,backlock):
+    # crown sweep
+    lock(m,uvr,[(120,488,.030),(300,215,.005),(685,50,.005),(965,150,.0),(1016,210,.006),(930,221,.026),(800,248,.040),(712,280,.074),(430,480,.060),(235,496,.020)],[(285,382,.060),(705,140,.055)],
+         [(0,1,11,10),(1,2,11),(2,3,11),(3,4,11),(4,5,11),(5,6,11),(6,7,11),(7,10,11),(0,10,9),(10,8,9),(10,7,8)],[(380,370,-.070),(640,265,-.105),(860,225,-.095)],'hair1',[(0,1),(1,.6),(9,.7),(10,.5)])
+    # bang across the forehead
+    lock(m,uvr,[(688,250,.088),(885,378,.094),(895,395,.092),(868,470,.092),(790,478,.099),(660,680,.103),(545,748,.108),(335,886,.104),(428,482,.085)],[(776,362,.112)],
+         [(8,0,9),(8,9,6,7),(0,1,9),(1,2,3,9),(3,4,9),(4,5,9),(5,6,9)],[(520,560,.045),(700,420,.060)],'hair1',[(7,.7),(6,.3)])
+    # side sweep
+    lock(m,uvr,[(108,668,.015),(238,490,.030),(430,470,.070),(420,700,.075),(335,886,.070),(70,1004,.035)],[(202,690,.062)],
+         [(0,1,6),(1,2,6),(2,3,6),(3,4,6),(4,5,6),(5,0,6)],[(260,680,-.030)],'hair1',[(5,1),(0,.6),(6,.5),(4,.3)])
+    # long lock hanging behind the cheek
+    lock(m,uvr,[(272,860,.005),(420,640,.030),(600,700,.010),(640,1000,-.010),(612,1138,-.004),(463,1330,.008),(270,998,-.004)],[(458,1000,.034)],
+         [(i,(i+1)%7,7) for i in range(7)],[(430,900,-.070)],'hair2',[(5,1),(6,.5),(7,.4),(4,.5)])
+    # her left side, behind band and ear
+    lock(m,uvr,[(1016,208,-.004),(1225,185,-.030),(1467,400,-.045),(1472,562,-.045),(1375,560,-.004),(1262,370,.012),(1132,262,.012),(1035,240,.012)],[(1290,385,.008)],
+         [(i,(i+1)%8,8) for i in range(8)],[(1180,300,-.105),(1400,470,-.110)])
+    lock(m,uvr,[(1368,540,-.006),(1472,558,-.040),(1601,768,-.052),(1480,962,-.040),(1378,986,-.010),(1362,770,.004)],[(1490,805,-.006),(1392,590,.004)],
+         [(0,1,7),(1,2,6),(1,6,7),(2,3,6),(3,4,6),(4,5,6),(5,7,6),(5,0,7)],[(1470,760,-.120)])
+    lock(m,uvr,[(1225,1010,-.004),(1378,960,-.012),(1363,1152,-.030),(1254,1219,-.034),(1160,1192,-.022),(1150,1050,-.012)],[(1268,1130,-.006)],
+         [(i,(i+1)%6,6) for i in range(6)],[(1270,1070,-.100)])
+    # back of the head: three broad wedges that close the shape without showing past the drawn outline
+    L=backlock
+    L([(.004,.044,1.680),(.030,.082,1.662),(.048,.110,1.616),(.056,.114,1.560),(.040,.094,1.490)],[.050,.066,.068,.056,.012],[.016,.022,.024,.022,.008])
+    L([(-.024,.030,1.690),(-.040,.076,1.676),(-.054,.108,1.622),(-.058,.114,1.556),(-.048,.090,1.470)],[.050,.068,.070,.058,.006],[.016,.022,.025,.022,.005],b2='hair2')
+    L([(-.070,.034,1.660),(-.092,.050,1.616),(-.104,.054,1.560),(-.092,.050,1.505),(-.066,.044,1.468)],[.046,.064,.066,.052,.006],[.014,.020,.022,.020,.004],b2='hair2')
+    L([(0,.088,1.600),(0,.112,1.548),(0,.104,1.498),(.002,.082,1.455)],[.054,.060,.048,.010],[.016,.022,.020,.008])
+    # crown, closing the parting right behind the band
+    L([(-.040,.010,1.690),(-.005,.010,1.6965),(.040,.014,1.690)],[.030,.036,.028],[.007,.009,.007])
+    # her right side, underneath the sweep
+    L([(-.010,.030,1.698),(-.070,.040,1.692),(-.125,.034,1.664),(-.160,.022,1.622)],[.044,.056,.050,.006],[.014,.022,.022,.005],b2='hair1')
+    L([(-.040,-.012,1.690),(-.084,-.018,1.652),(-.104,-.020,1.598),(-.104,-.018,1.545),(-.086,-.014,1.500)],[.040,.058,.062,.050,.008],[.012,.016,.018,.016,.004])
+
+# ------------------------------------------------------------------ face paint, traced from the drawing
+def face(c,cfg,mode,fuv,shade,mix):
+    """c: 2048 canvas. Everything is given in drawing coordinates and lands on the face sheet through the head mesh."""
+    h=head(fuv); bv=h.bvh(); sk=cfg['skin']; W=2048; r=c.r
+    def T(U,V_,mir=0):
+        a=ray(U,V_); hit=bv.ray_cast(EYE,a)[0]
+        if hit is None: hit=bv.find_nearest(EYE+a*((V((0,-.02,1.55))-EYE).dot(a)))[0]
+        u,v=fuv(V((-hit.x if mir else hit.x,hit.y,hit.z))); return (u*W,(1-v)*W)
+    def P(pts,col,a=1,bl=1.2,sides=(0,1),curve=False):
+        for k in sides: c.poly([T(*q,k) for q in pts],col,a,bl,curve)
+    def L(pts,col,w,a=1,bl=0,sides=(0,1),curve=True):
+        for k in sides: c.line([T(*q,k) for q in pts],col,w,a,bl,curve)
+    lt=shade(sk,.10); dk=shade(sk,-.26); warm=mix(sk,'#b5522a',.4)
+    # broad painted planes with crisp edges
+    P([(1185,800),(1155,965),(1125,1080),(1010,1250),(935,1330),(1100,1420),(1330,1200),(1330,800)],dk,.62,1.5)      # side of the face
+    P([(1230,940),(1155,965),(1125,1080),(1200,1140),(1290,1000)],dk,.20,1.5)
+    P([(1070,445),(1180,520),(1240,700),(1230,800),(1185,800),(1150,700),(1085,590)],dk,.40,1.5)                       # temple
+    P([(835,470),(1070,445),(1085,590),(1000,625),(835,640)],lt,.30,1.5)                                              # forehead
+    P([(900,735),(1170,712),(1185,800),(1165,775),(1060,745),(985,760),(930,860),(880,870)],dk,.34,3)                  # socket
+    P([(930,900),(1130,890),(1155,965),(1020,985),(920,960)],lt,.42,1.5); P([(1020,985),(1155,965),(1125,1080),(1040,1060)],warm,.30,1.5)
+    P([(838,1240),(950,1230),(930,1322),(838,1328)],lt,.32,1.5); P([(838,1205),(935,1195),(950,1230),(838,1240)],dk,.32,2)
+    c.dabs(420,[lt,dk,warm],(30,90),(.012,.035),(0,3.1),3,(0,200,2048,1400),blur=9,wrap=False)
+    # nose: lit bridge, shaded flank on both sides (stronger on her right), dark underside
+    P([(828,860),(856,862),(884,997),(828,1000)],lt,.36,1.5)
+    P([(856,862),(884,997),(916,1002),(908,975),(880,870)],dk,.24,1.5,(0,)); P([(856,862),(884,997),(916,1002),(908,975),(880,870)],dk,.62,1.5,(1,))
+    P([(828,1002),(884,998),(917,1003),(897,1026),(830,1058)],shade(sk,-.42),1,1); P([(828,1002),(862,1001),(850,1032),(828,1042)],shade(sk,-.26),.75,2)
+    P([(866,1026),(906,1010),(893,1027),(872,1036)],shade(sk,-.78),.9,1)
+    # brow
+    up=-16 if mode=='happy' else 0; bc=cfg.get('brow','#1f1d22')
+    P([(900,735+up),(912,675+up),(1078,630+up),(1168,706+up),(1084,680+up)],bc,1,1); L([(925,688+up),(1074,645+up)],shade(bc,.12),8,.4,3,curve=False)
+    # eyes
+    ink='#17121a'; ir=cfg.get('iris','#4e2a17')
+    L([(952,770),(990,742),(1050,728),(1118,748)],shade(sk,-.45),7,.6)
+    lid=[(933,882),(948,835),(985,790),(1050,768),(1125,776)]; low=[(1132,822),(1112,852),(1075,876),(1010,887)]
+    if mode=='open':
+        for k in (0,1):
+            shp=c.path([T(*q,k) for q in lid+low],True,True); c.c.drawPath(shp,c.P('#e9dcc6')); c.c.save(); c.c.clipPath(shp,doAntiAlias=True)
+            m,cx,cy=(0,1019,827) if k==0 else (0,681,836)
+            C=lambda ox,oy,q,col,a=1,bl=0:c.poly([T(cx+ox+q*1.0*math.cos(t*math.pi/12)*(1 if k==0 else .93),cy+oy+q*math.sin(t*math.pi/12)) for t in range(24)],col,a,bl,True)
+            C(0,0,58,shade(ir,-.72)); C(0,0,51,ir); C(-4,20,26,mix(ir,'#a8602f',.5),.6,7); C(2,-3,28,'#130d10')
+            c.poly([T(*q,k) for q in ((925,880),(950,825),(985,780),(1050,758),(1130,766),(1130,800),(1050,797),(990,818),(955,862))],'#2a1a26',.55,5); c.c.restore()
+            q=(1048,806) if k==0 else (707,831); c.poly([T(q[0]+13*math.cos(t*math.pi/8),q[1]+13*math.sin(t*math.pi/8)) for t in range(16)],'#fff8ee',1,0,True)
+        P([(930,884),(938,840),(962,795),(1000,766),(1055,751),(1112,763),(1170,778),(1146,800),(1130,832),(1121,802),(1090,784),(1045,779),(995,797),(960,832)],ink,1,.8)
+        L(low[1:]+[(945,884)],shade(sk,-.6),4,.7)
+    else:
+        a=[(932,868),(975,888),(1035,893),(1095,872),(1135,838)] if mode=='blink' else [(935,872),(972,826),(1035,806),(1098,820),(1138,852)]
+        P([(928,870),(950,815),(1000,775),(1070,765),(1140,790),(1130,860),(1060,890),(980,890)],shade(sk,-.12),.8,4,curve=True)
+        L(a,ink,17); L([a[-1],(1168,802 if mode=='blink' else 838)],ink,9,curve=False)
+    # mouth
+    lu,ll='#6b2a1f','#b0523a'
+    if mode=='happy':
+        P([(838,1112),(930,1104),(1010,1080),(985,1150),(925,1205),(838,1222)],'#46141a',1,1); P([(838,1116),(930,1108),(1000,1088),(982,1122),(920,1142),(838,1150)],'#f4eadb',1,1); P([(838,1186),(890,1180),(925,1198),(838,1218)],'#bd564a',1,2)
+        L([(1024,1072),(935,1098),(868,1104),(838,1110)],lu,15); L([(992,1140),(925,1206),(838,1222)],ll,15)
+    else:
+        P([(838,1112),(868,1097),(940,1093),(1024,1075),(985,1102),(910,1130),(838,1142)],lu,1,1)
+        P([(838,1140),(910,1127),(990,1098),(945,1163),(890,1191),(838,1198)],ll,1,1); P([(838,1160),(900,1150),(938,1140),(890,1176),(838,1182)],shade(ll,.18),.35,4)
+        L([(1030,1072),(985,1097),(910,1127),(838,1139)],shade(lu,-.65),5,.9)
+    P([(1014,1066),(1042,1086),(1026,1078)],shade(sk,-.62),.8,1.5)
+    # shaved hairline: strip under the band, angular sideburn
+    hc=cfg['hair']; P([(838,474),(895,469),(1072,446),(1178,522),(1186,626),(1236,704),(1248,886),(1266,886),(1330,760),(1330,500),(1150,300),(838,200)],hc,1,1.2)
