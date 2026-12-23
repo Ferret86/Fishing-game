@@ -11,13 +11,14 @@ export class Input {
     el.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el;
       // a lock granted late, after a dialogue has opened, is handed back; only a lock the player broke with Esc opens the menu
-      if (this.locked) { if (was) this.releasing = false; if (!this.enabled) this.unlock(); return; }
-      if (was && this.enabled && !this.releasing) this.pressed.add('menu'); this.releasing = false; });
+      if (this.locked) { if (!this.enabled) this.unlock(); return; }
+      const own = this.releasing, again = this.relock; this.releasing = this.relock = false; if (own) { if (again && this.enabled) this.lock(); } else if (was && this.enabled) this.pressed.add('menu'); });
     document.addEventListener('pointerlockerror', () => (this.noLock = true));
     this.setupTouch();
   }
-  lock() { if (this.touch || this.noLock || this.pad) return; try { const p = this.el.requestPointerLock(); p?.catch?.(() => (this.noLock = true)); } catch { this.noLock = true; } }
-  unlock() { if (this.locked) { this.releasing = true; document.exitPointerLock(); } }
+  // a lock asked for while the last one is still being given back waits for that, so the two never overtake each other
+  lock() { if (this.touch || this.noLock || this.pad) return; if (this.releasing) { this.relock = true; return; } try { const p = this.el.requestPointerLock(); p?.catch?.(() => (this.noLock = true)); } catch { this.noLock = true; } }
+  unlock() { this.relock = false; if (this.locked && !this.releasing) { this.releasing = true; document.exitPointerLock(); } }
   setupTouch() {
     const ui = document.getElementById('touch'), st = document.getElementById('stick'), nub = st.firstElementChild; let sid = null, lid = null, lx, ly, ox, oy;
     addEventListener('touchstart', () => { if (!this.touch) { this.touch = true; document.body.classList.add('touch'); } }, { passive: true });

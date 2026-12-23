@@ -49,3 +49,5 @@ Dreieckszahlen: `docs/triangle-counts.json`. Schritte bis Steam: `docs/STEAM.md`
 The side and back sheet (`art/reference/player_side_back.png`) goes through the same steps with `VIEW=side` or `VIEW=back`; keep the results in `<folder>_side` and `<folder>_back` next to the front one, and `art/lib/project.py <folder> art/reference` joins the three.
 
 The player carries three shapes: the one traced from the front drawing, one from the side drawing and one from the back drawing (`art/lib/views.py`, vertex attributes `_side*` and `_back*`). `PaintedMaterial.turnable` blends between them by the direction the camera sees her head and chest from, with the paint of the two extra views in `public/assets/player_side.jpg`. `views.bake` lays the same paint on the planes of the front shape, so the angles in between match. `art/reference/face_paint.png` is finished by hand and is no longer written by `project.py`.
+
+`art/lib/front.py` then lays the front drawing on face, ear and hairband corner by corner, with one soft light for all of them, so they read as one piece.

@@ -4,7 +4,7 @@ export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math
 /** A villager or the player: procedural walk/run/idle/sit/talk/fish/carry poses, blinking, gaze. */
 export class Actor {
   constructor(gltf, faces = {}, scale = 1, sheet = null) {
-    this.o = new THREE.Group(); this.m = gltf.scene; this.o.add(this.m); PaintedMaterial.adopt(this.m, { body: { wrap: .3 }, bodyR: { wrap: .3 }, face: { wrap: .42 } }); this.m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; const l = [].concat(o.material); for (const m of l) if (m.name === 'face') this.face = m; } });
+    this.o = new THREE.Group(); this.m = gltf.scene; this.o.add(this.m); PaintedMaterial.adopt(this.m, { body: { wrap: .3 }, bodyR: { wrap: .3 }, face: { wrap: .42 }, front: { wrap: .42 } }); this.m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; const l = [].concat(o.material); for (const m of l) if (m.name === 'face') this.face = m; } });
     if (sheet) this.turned = PaintedMaterial.turnable(this.m, sheet);
     this.rig = new Rig(this.m); this.o.scale.setScalar(scale); this.faces = { base: this.face?.map, ...faces }; this.t = Math.random() * 9; this.phase = 0; this.speed = 0; this.yaw = 0; this.mode = 'idle'; this.blinkT = 2; this.look = null; this.lx = this.ly = 0; this.air = 0; this.hands = { L: new V(), R: new V(), w: 0, wl: 0, W: 0, Wl: 0, set: false }; this.talk = 0; this.step = null; this.happy = false; this.pose = {};
     const ra = this.rig.rest, A = ra.armL.wp, B = ra.foreL.wp, C = ra.handL.wp; this.az = -(Math.atan2(B.x - A.x, A.y - B.y) - .17); this.fz = -(Math.atan2(C.x - B.x, B.y - C.y) - Math.atan2(B.x - A.x, A.y - B.y)) - .04;

@@ -219,6 +219,10 @@ def to_object(m, name, mats, aoc=None, parent=None):
         for k in f:
             q=vn[k].normalized() if vn[k].length>1e-9 else n
             r=n.lerp(q,sm); ln.append(r.normalized() if r.length>1e-6 else n)
+    j=0
+    for i,f in enumerate(m.f):
+        if i in getattr(m,'nrm',{}): ln[j:j+len(f)]=m.nrm[i]
+        j+=len(f)
     me.polygons.foreach_set('use_smooth',[True]*len(m.f)); me.normals_split_custom_set([tuple(x) for x in ln])
     me.update(); ob=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(ob)
     if any(w for w in m.w):

@@ -53,6 +53,19 @@ def wtilt(y,z): return (.20 if HERO[0] else .12)*y*sstep(.93,1.0,z)
 HT=[(1.005,.1230,.090,.075,0),(1.070,.0965,.086,.066,-.001),(1.112,.0905,.086,.066,-.002),(1.113,.0950,.095,.076,-.002),(1.150,.0965,.098,.080,-.001),(1.191,.1140,.115,.086,0),
     (1.232,.1440,.125,.092,0),(1.296,.1440,.080,.092,.006),(1.371,.1300,.046,.052,.028),(1.386,.082,.048,.048,.028),(1.403,.0455,.042,.050,.022),(1.44,.0430,.038,.048,.018),(1.50,.0425,.036,.045,.010)]
 HP=[(1.037,.1100,.090,.072,0),(1.041,.1200,.0945,.077,0),(1.010,.1310,.0985,.083,.001),(.968,.1500,.102,.094,.002),(.920,.1710,.105,.106,.002),(.880,.1825,.103,.107,.002)]
+def soften(vs,ws,fs,armf,st):
+    new={}
+    def mid(a,b,t,k):
+        a,b,t=(a,b,t) if a<b else (b,a,1-t); q=(a,b,round(t,3))
+        if q not in new:
+            p=V(vs[a]).lerp(V(vs[b]),t); fr=max(0,1-(abs(p.x)/.105)**2)*(p.y<0); new[q]=len(vs); vs.append(p+V((0,-k*fr,0))); ws.append({n:lerp(ws[a].get(n,0),ws[b].get(n,0),t) for n in {**ws[a],**ws[b]}})
+        return new[q]
+    def cut(f,R):   # f = lower edge a,b / upper edge c,d
+        a,b,c,d=f; row=[(a,b)]+[(mid(a,d,t,k),mid(b,c,t,k)) for t,k in R]+[(d,c)]; return [(p[0],p[1],q[1],q[0]) for p,q in zip(row,row[1:])]
+    out=[]
+    for f in fs: i=min(f)//16; out+=cut(f,((.40,.0035),(.72,.0045))) if i==5 else cut(f,((.30,.0055),(.65,.0060))) if i==6 else [f]
+    MIDS[:]=[(k,a,b,t) for (a,b,t),k in new.items()]; return out,armf
+MIDS=[]
 def body(cfg):
     m=Mesh(random.Random(4)); B=cfg.get('bulk',1); BL=cfg.get('belly',0); LW=cfg.get('leg',1); AW=cfg.get('arm',1); SM=cfg.get('smooth',.10)
     tr=[]; r=random.Random(9)
@@ -105,6 +118,8 @@ def body(cfg):
         for k in range(len(loops)-1):
             for q in range(8):
                 f=(loops[k][q],loops[k][(q+1)%8],loops[k+1][(q+1)%8],loops[k+1][q]); armf.append((f if sd<0 else f[::-1],k,q,sd))
+    if HERO[0]:   # rounder bust and shoulder: extra rows between two rings
+        fs,armf=soften(vs,ws,fs,armf,st)
     vs=[V(v) for v in vs]
     # orientation check
     f=armf[8][0]; 
@@ -640,13 +655,13 @@ def build(name):
     m=body(cfg); h=head(cfg); m.merge(h); cfg['hairfn'](m); dz=HDZ if HERO[0] else 0
     names=['body','face']; ref=f'{R}/art/reference/%s_paint.png'
     if HERO[0]:
-        views=heroine.PS.shape(m,HDZ,RG); split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
+        views=heroine.PS.shape(m,HDZ,RG,mids=MIDS); split_right(m,d); Image.open(d+'/face.png').save(d+'/face0.png'); names.append('bodyR')
         heroine.hair_sheet(f'{R}/art/reference/player.png',f'{R}/art/reference/player_side_back.png',d+'/hair.png')
         for n in names:
             if os.path.exists(ref%n) and not os.environ.get('NO_REF'): project.merge(f'{d}/{n}.png',ref%n,GROUPS[n])
     if HERO[0]:
         sh=f'{R}/public/assets/{name}_side.jpg'; heroine.PS.sheet(f'{R}/art/reference/player_side_back.png',sh,heroine.PS.expression)
-        if not os.environ.get('NO_REF'): heroine.PS.bake(m,views,d,['body','bodyR'],sh)
+        if not os.environ.get('NO_REF'): heroine.PS.bake(m,views,d,['body','bodyR'],sh); import front; front.paint(m,heroine.uvp,d,f'{R}/art/reference/player.png',m.front); names.append('front')
     if dz: m.v=[V((p.x,p.y,p.z-dz)) for p in m.v]
     for w in m.w: (w or {}).pop('_s',None); (w or {}).pop('_b',None)
     for w in m.w:

@@ -85,7 +85,7 @@ def head(fuv,crown=True):
     top=[(len(full)-1)*N+j for j in range(N)]; fs.append(top if fnormal([vs[k] for k in top]).z>0 else top[::-1])
     # broad planes stay crisp; only the lids and lips are blended a little
     # scalp under and behind the band is hair-coloured, everything else uses the face sheet
-    def scalp(f): c=sum((vs[k] for k in f),V())/len(f); return (c.x<-.045 and c.z>1.60) or (c.z>1.605 and c.y>-.010) or (c.z>1.566 and c.y>.012) or (c.z>1.468 and c.y>.034)
+    def scalp(f): c=sum((vs[k] for k in f),V())/len(f); return (c.x<-.045 and c.z>1.60) or (c.z>1.605 and c.y>(.008 if c.x>.055 and c.z<1.63 else -.010)) or (c.z>1.566 and c.y>.024) or (c.z>1.468 and c.y>.034)
     bf=BVHTree.FromPolygons(vs,fs); side=PS.head(full,lambda U,V_:bf.ray_cast(EYE,ray(U,V_))[0],DZ,N)
     w=[PS.tag({'head':1},p.x,q) for p,q in zip(vs,side)]
     m.add(vs,[f for f in fs if not scalp(f)],'face',fuv,'#ffffff',.72,w); m.add(vs,[f for f in fs if scalp(f)],'body',lambda p,n,i:(.10+p.x*.2,1-(1400+(1.76-p.z)*600)/2048),'#d8d4dc',.34,w); return m
@@ -99,24 +99,27 @@ def poly(m,vs,fs,mat,uv,col,sm,w,inside):
     m.add(P,o,mat,uv,col,sm,w)
 def ears(m,uvr):
     """angled shell: base on the skull, sharp rim, carved bowl"""
-    out=[(u,v,.018+(u-1243)/166*.050) for u,v in ((1286,792),(1330,760),(1372,756),(1398,800),(1409,890),(1388,960),(1345,1005),(1300,1042),(1243,1041),(1258,985),(1272,900))]
+    out=[(u,v,-.014+(u-1243)/166*.082) for u,v in ((1286,792),(1330,760),(1372,756),(1398,800),(1409,890),(1388,960),(1345,1005),(1300,1042),(1243,1041),(1258,985),(1272,900))]
     bowl=[(1312,826),(1345,808),(1374,797),(1381,815),(1386,862),(1366,890),(1343,908),(1338,940),(1292,966),(1288,925),(1298,878)]
     sk=lambda p,n,i:(lambda q:uvr('ear',10+(q[0]-1215)*1.15,10+(q[1]-745)*.78))(uvp((abs(p.x),p.y,p.z if p.x>0 else (p.z-1.55)/.62+1.55)))   # laid out as the drawing sees it, so no two layers share paint
+    m.front=[]
     for sd in (1,-1):
-        A=[py(*q) for q in out]; n=len(A); B=[py(u,v,q[2]+.0035) for (u,v),q in zip(bowl,out)]; base=[V((.056,p.y+.006,p.z)) for p in A]; mid=py(1330,880,.050)
+        m.front.append(len(m.f)); A=[py(*q) for q in out]; n=len(A); B=[py(u,v,q[2]+.0035) for (u,v),q in zip(bowl,out)]; base=[V((p.x-.013,p.y+.040,p.z)) if i in (0,1,9,10) else V((.056,p.y+.006,p.z)) for i,p in enumerate(A)]; mid=py(1330,880,.050)
         vs=[V((sd*p.x,p.y,p.z if sd>0 else 1.55+(p.z-1.55)*.62)) for p in base+A+B+[mid]]; r=lambda a,b:[(a+i,a+(i+1)%n,b+(i+1)%n,b+i) for i in range(n)]; w=[{'head':1}]*len(vs)
-        if sd>0: e=PS.EAR; o=(281,262); I=[(lerp(x,o[0],.33),lerp(y,o[1],.33)) for x,y in e]; w=[PS.tag({'head':1},x_,q) for x_,q in zip([.080]*11+[.101]*11+[.096]*11+[.088],[(x*.94+o[0]*.06,y*.94+o[1]*.06) for x,y in e]+e+I+[o])]
+        e=PS.EAR; o=(281,262); I=[(lerp(x,o[0],.33),lerp(y,o[1],.33)) for x,y in e]; w=[PS.tag({'head':1},sd*x_,q) for x_,q in zip([.080]*11+[.101]*11+[.096]*11+[.088],[(x*.94+o[0]*.06,y*.94+o[1]*.06) for x,y in e]+e+I+[o])]
         cols=lambda i:'#ffffff' if i<n else ('#fff2ea' if i<2*n else ('#d8bcae' if (i-2*n) in (0,1,2,3) else '#b99a8c') if sd<0 else '#f0ded4')
         poly(m,vs,r(0,n),'body',sk,cols,.12,w,(sd*.084,.0,1.53)); poly(m,vs,r(n,2*n),'body',sk,lambda i:cols(n+i),.12,w,lambda c:c-V((sd*.6,-.8,0)))
         poly(m,vs[2*n:],[(i,(i+1)%n,n) for i in range(n)],'body',sk,lambda i:cols(2*n+i),.12,w[2*n:],(sd*.035,.075,1.53))
-BB=[(924,219,-.020),(1050,232,-.012),(1135,260,-.002),(1265,360,.018),(1330,455,.034),(1366,540,.046),(1383,640,.055),(1366,772,.059)]
-BF=[(872,380,-.0735),(965,393,-.0705),(1065,437,-.0630),(1180,522,-.0450),(1232,580,-.0330),(1268,632,-.0200),(1300,712,.0000),(1313,777,.0180)]
+BB=[(924,219,-.020),(1050,232,-.012),(1135,260,-.002),(1265,360,.018),(1330,455,.034),(1366,540,.046),(1383,640,.055),(1366,772,.073)]
+BF=[(872,380,-.0735),(965,393,-.0705),(1065,437,-.0630),(1180,522,-.0450),(1232,580,-.0330),(1268,632,-.0200),(1300,712,.0000),(1313,777,.0330)]
+BBR=[(705,275,-.004),(808,232,-.014)]; BFR=[(690,400,-.0600),(780,376,-.0700)]   # the far end under the bang
 def band(m,uvr):
+    m.front.append(len(m.f))
     b=[py(*q) for q in BB]; f=[py(*q) for q in BF]; b[0].x=f[0].x=0
-    b=[V((-p.x,p.y,p.z)) for p in b[2:0:-1]]+b; f=[V((-p.x,p.y,p.z)) for p in f[2:0:-1]]+f; c0=V((0,.0,1.56)); rs=[]
+    b=[py(*q) for q in BBR]+b; f=[py(*q) for q in BFR]+f; c0=V((0,.0,1.56)); rs=[]
     for p,q in zip(b,f):
-        o=((p+q)/2-c0); o.y*=.6; o.normalize(); rs.append([q-o*.0055,q+o*.0005,q*.86+p*.14+o*.0035,q*.12+p*.88+o*.0035,p+o*.0002,p-o*.012])
-    m.loft(rs,'body',lambda i:srgb('#b8806a' if i%6==0 else '#ffffff'),.22,(1,1),lambda p,n,i:uvr('band',128+p.x*1100,64+(p.y+.03)*900),[PS.tag({'head':1},p.x*1.07+(.003 if p.x>.02 else 0),q) for p,q in zip([p for r in rs for p in r],PS.band())])
+        o=((p+q)/2-c0); o.y*=.6; o.normalize(); rs.append([q-o*.0055+V((0,.006,0)),q+o*.0005,q*.86+p*.14+o*.0035,q*.12+p*.88+o*.0035,p+o*.0002,p-o*.012])
+    m.loft(rs,'body',lambda i:srgb('#b8806a' if i%6==0 else '#ffffff'),.22,(1,1),lambda p,n,i:uvr('band',128+p.x*1100,64+(p.y+.03)*900),[PS.tag({'head':1},p.x*1.07+(.003 if p.x>.02 else 0),q) for p,q in zip([p for r in rs for p in r],PS.band())]); m.front.append(len(m.f))
 def lock(m,uvr,out,ridge,fr,back,b2=None,tip=()):
     """hair wedge: drawn outline (U,V,Z), drawn inner ridge points, explicit front facets, and a hidden back ridge"""
     P=[py(*q) for q in out+ridge]+[V((x,y,z+DZ)) for x,y,z in back]; n=len(out); r=len(ridge); k=len(back); fs=list(fr); g=n+r

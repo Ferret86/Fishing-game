@@ -27,7 +27,7 @@ const sideShader = (s, u) => { Object.assign(s.uniforms, u);
     attribute vec3 _side,_sidea,_siden,_back,_backa,_backn; uniform vec3 uBody,uHead; uniform float uFace; varying float vFlank; varying vec4 vSide; varying vec3 vBack;`)
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       vec3 uView=_backa.z>1.5?uHead:uBody; float sK=_sidea.z>2.5?uView.x:_sidea.z>.5?max(uView.x,uView.y):0.,bK=_backa.z>.5?uView.z:0.,sX=uView.y>uView.x?-1.:1.; objectNormal=normalize(mix(mix(objectNormal,_siden*vec3(sX,1.,1.),sK),_backn,bK));
-      vFlank=_sidea.z>1.5&&_sidea.z<2.5?smoothstep(.25,.8,abs(normal.x)):smoothstep(-.15,.3,normalize(_side*vec3(1.,0.,1.)+vec3(0.,0.,.0001)).x*sX); vSide=vec4(_sidea.xy+vec2(_sidea.z>.5&&_sidea.z<1.5?uFace*${(588 / 2304).toFixed(7)}:0.,0.),sK,normalize(_side*vec3(1.,0.,1.)+vec3(0.,0.,.0001)).x*sX); vBack=vec3(_backa.xy,bK); if(_backa.z>2.5){ vSide.z+=bK; vBack.z=0.; }`)
+      vFlank=_sidea.z>1.5&&_sidea.z<2.5?smoothstep(.25,.8,abs(normal.x)):.34+.1*smoothstep(-.15,.3,normalize(_side*vec3(1.,0.,1.)+vec3(0.,0.,.0001)).x*sX); vSide=vec4(_sidea.xy+vec2(_sidea.z>.5&&_sidea.z<1.5?uFace*${(588 / 2304).toFixed(7)}:0.,0.),sK,normalize(_side*vec3(1.,0.,1.)+vec3(0.,0.,.0001)).x*sX); vBack=vec3(_backa.xy,bK); if(_backa.z>2.5){ vSide.z+=bK; vBack.z=0.; }`)
     .replace('#include <begin_vertex>', 'vec3 transformed=mix(position+(_side-position)*sK,_back,bK);');
 };
 const sideFragment = (f) => f.replace('#include <common>', '#include <common>\nvarying float vFlank; varying vec4 vSide; varying vec3 vBack; uniform sampler2D uSheet;')
@@ -109,7 +109,7 @@ export class PaintedMaterial extends THREE.MeshPhongMaterial {
     for (const n of ['head', 'chest']) set.push({ b: bones[n], rest: new M4().multiplyMatrices(inv.copy(root.matrixWorld).invert(), bones[n].matrixWorld), v: { value: new THREE.Vector3() } });
     root.traverse((o) => { if (!o.isMesh || !o.geometry.attributes._side) return; for (const m of [].concat(o.material)) { m.sideShape = { uHead: set[0].v, uBody: set[1].v, uFace: face, uSheet: sheet }; m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide; m.needsUpdate = true; } });
     return (cam, f = 0) => { if (cam.isOrthographicCamera) p.set(0, 0, 50).applyMatrix4(cam.matrixWorld); else p.setFromMatrixPosition(cam.matrixWorld); face.value = f;
-      for (const s of set) { q.copy(p).applyMatrix4(inv.copy(s.b.matrixWorld).invert()).applyMatrix4(s.rest); const a = Math.atan2(q.x, q.z) * 180 / Math.PI, b = Math.abs(a), up = 1 - ss(Math.abs(q.y - 1.55) / Math.max(Math.hypot(q.x, q.z), .01), .8, 1.4), k = ss(b, 124, 158), H = s.b === bones.head, w = (H ? ss(b, 33, 65) * (1 - k) : ss(b, 44, 80) * (1 - ss(b, 98, 130))) * up; s.v.value.set(a > 0 ? w : 0, a < 0 && s.b !== bones.head ? w : 0, k * up); } };
+      for (const s of set) { q.copy(p).applyMatrix4(inv.copy(s.b.matrixWorld).invert()).applyMatrix4(s.rest); const a = Math.atan2(q.x, q.z) * 180 / Math.PI, b = Math.abs(a), up = 1 - ss(Math.abs(q.y - 1.55) / Math.max(Math.hypot(q.x, q.z), .01), .8, 1.4), k = ss(b, 124, 158), H = s.b === bones.head, w = (H ? ss(b, 41, 59) * (1 - k) : ss(b, 44, 80) * (1 - ss(b, 98, 130))) * up; s.v.value.set(a > 0 ? w : 0, a < 0 && s.b !== bones.head ? w : 0, k * up); } };
   }
   /** swap every imported glTF material for a PaintedMaterial, keeping map + vertex colour */
   static adopt(root, opts = {}) {

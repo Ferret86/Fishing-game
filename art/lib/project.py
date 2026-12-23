@@ -105,7 +105,8 @@ def merge(base,paint,groups):
 def expression(opened,paint_open,paint_mode,out):
     """closed eyes or a laughing mouth on top of the merged face: only what differs between the two script paintings is replaced"""
     L=lambda p:np.asarray(Image.open(p).convert('RGB'),np.float32); f,o,m=L(opened),L(paint_open),L(paint_mode)
-    d=(np.abs(o-m).sum(-1)>24).astype(np.float32); inner=blur(d,9)>.02; a=np.clip(blur(inner.astype(np.float32),7)*1.6-.3,0,1)
+    d=(np.abs(o-m).sum(-1)>24).astype(np.float32); ink=(f.max(-1)<75).astype(np.float32); ink[:785]=0; ink[960:]=0; ink[:,1570:]=0; ink[:,:560]=0; d=np.maximum(d,ink)   # the drawn corner of the eyeliner goes with the lid
+    inner=blur(d,9)>.02; a=np.clip(blur(inner.astype(np.float32),7)*1.6-.3,0,1)
     ring=((blur(inner.astype(np.float32),22)>.02)&~inner&(f.max(-1)>95)&(o.max(-1)>95)&(f[...,0]>f[...,2]*1.35)&(o[...,0]>o[...,2]*1.35)).astype(np.float32); w=blur(ring,60)+1e-4
     k=np.dstack([(blur(f[...,i]*ring,60)+1e-4*120)/(blur(o[...,i]*ring,60)+1e-4*120) for i in range(3)]).clip(.6,1.5)
     Image.fromarray((f*(1-a[...,None])+m*k*a[...,None]).clip(0,255).astype(np.uint8)).save(out)

@@ -50,7 +50,7 @@ def band():
     out=[]
     for i in (2,1,0,1,2,3,4,5,6,7):
         f,b=BF[i],BB[i]; c=lambda t:(lerp(f[0],b[0],t),lerp(f[1],b[1],t)); out+=[c(.02),c(0),c(.12),c(.88),c(1),c(.98)]
-    out[12:18]=[(211.5,162),(211,162.3),(222,154.5),(240,145),(248,143),(247.5,143.3)]
+    out[12:18]=[(211.5,162),(211,162.3),(222,154.5),(240,145),(248,143),(247.5,143.3)]; out[:12]=out[12:18]*2   # the far end stays under the bang
     return out
 HAIR=dict(
  L7={0:(147,187.5),1:(168,145),2:(214,113.8),3:(260,112),4:(256,142),5:(240,143),6:(225,151),7:(211,160.5),8:(181,162),9:(157,187),10:(160,166),11:(208,131),13:(277,110.2),14:(286,122),15:(297,134.5)},
@@ -65,7 +65,7 @@ SIDE=dict(
  torso=([(236,270),(236,300),(238,341),(240,352),(241,370),(238,378),(228,387),(213,405),(200,420),(191,431),(187,432.5),(171,452),(161,468),(158.7,475),(161,487),(165,498),(177,513),(180,533),(182,548),(182.3,570.4),(188.5,570.6),(190,593),(187,605),(185,622),(185.5,634),(185,680),(312,680),(310,640),(305,622),(300,610),(297,595),(298,575),(302,570),(303,545),(305,520),(309,486),(313,476),(320,460),(325.5,438),(325,425),(323,405),(319,395),(314,380),(308,370),(303,360),(300,345),(298,321),(296,300),(296,270)],
   [(282,283),(326,322),(353,352),(366,364),(377,380),(432,437),(478,475),(508,513),(538,545),(565.5,569.5),(566.25,571.5),(597,592),(645,642)]),
  arm=([(278,378),(297,381),(306,386),(312,395),(317,408),(319,425),(318,440),(315,455),(311,470),(309.3,478),(308,510),(306,545),(305,563),(310,580),(314,598),(310,620),(306,645),(302,665),(299,690),(294,710),(291,727),(291,735),(256,735),(256,727),(258,700),(257,670),(255,645),(253,620),(252.5,605),(256,592),(261,576),(262,570),(257,555),(252,537),(248,517),(246.5,500),(245.5,478),(238,470),(224,453),(224,440),(226,424),(233,410),(244,393),(258,384)],
-  [(377,378),(432,430),(478,470),(564,562),(602,598),(683,683),(722,722),(730,727)]),
+  [(377,378),(432,430),(478,463),(564,562),(602,598),(683,683),(722,722),(730,727)]),
  shorts=([(181,634),(200,633),(225,628),(253,622.5),(290,612),(300,609),(304,640),(306,655),(315,665),(320,678),(328,700),(334,715),(336,725),(334,742),(328,757),(323,771),(323,789),(323,800),(176,800),(176,788),(178,772),(180,745),(179.5,720),(179,690),(180,665),(181,650)],
   [(607,610),(634,636),(680,676),(707,702),(736,725),(785,780),(802,790)]),
  leg=([(183,700),(182,787),(184,820),(187,845),(191,865),(196,885),(201,905),(206,925),(211,945),(213.5,960),(215,980),(216,996),(231,1030),(231,1087),(236,1115),(240,1150),(245,1190),(248,1220),(250,1250),(250,1300),(298,1300),(298.5,1245),(300,1220),(304,1185),(311,1155),(317,1120),(322,1095),(325,1075),(321,1058),(313,1035),(304,1010),(296,995),(293,988),(290,970),(289,955),(291,940),(295,915),(300,882),(305,845),(310,815),(314.5,787),(318,740),(319,700)],
@@ -93,7 +93,7 @@ def slab(pts,tris,spec):
                 if min(y0,y1)-.6<=y<=max(y0,y1)+.6: X.append(x0 if abs(y1-y0)<.01 else x0+(x1-x0)*min(1,max(0,(y-y0)/(y1-y0))))
         lo,hi=min(X+[x]),max(X+[x]); t=(x-lo)/max(hi-lo,1e-6); Y=float(np.interp(y,ya,yb)); S=span(poly,min(max(Y,min(q[1] for q in poly)+.05),max(q[1] for q in poly)-.05)); out[k]=(S[0]+t*(S[1]-S[0]),Y)
     return out
-def shape(m,dz,RG,A=2048):
+def shape(m,dz,RG,A=2048,mids=()):
     """for every corner of the mesh: place and light direction in the side and in the back view, and the place on the sheet"""
     part={'torsoF':'torso','torsoB':'torso','arm':'arm','hand':'hand','shortsF':'shorts','shortsB':'shorts','extra':'shorts','leg':'leg'}
     def region(i):
@@ -117,6 +117,8 @@ def shape(m,dz,RG,A=2048):
                     for k in W: back[k]=r[k] if s2>0 else (1454-r[k][0],r[k][1])
             else:
                 for k in V_: q=cb(k); back[k]=fa(q) if sd>0 else (lambda t:(1454-t[0],t[1]))(fa((1454-q[0],q[1])))
+    for k,a,b,t in mids:   # the extra rows of the torso follow the drawn outline in front and stay straight at the armhole
+        L=lambda P,Q:(P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t); s=side[k][1]; l=L(side[a][1],side[b][1]); u=min(1,max(0,(212-l[0])/40)); side[k]=(side[k][0],(l[0]+(s[0]-l[0])*u,l[1]+(s[1]-l[1])*u)); back[k]=L(back[a],back[b])
     out=dict(side=[],sidea=[],siden=[],back=[],backa=[],backn=[])
     for f,r,p in zip(m.f,reg,pt):
         L,kd={'face':('skin',1),'hair':('hair',3)}.get(r) or (({'ear':('ear',3),'band':('band',3)}.get(r) or ('skin',1)) if p is None else ('arm' if p in ('arm','hand') else 'trunk',2)); LB='hair' if p is None else 'all'
@@ -229,6 +231,7 @@ def sheet(path,out,expr):
         a,b,w,h,_,_,k=box; W,H=round(w*k),round(h*k); q=2; im=Image.new('L',(W*q,H*q)); d=ImageDraw.Draw(im)
         for p in P: d.polygon([((x-a)*k*q,(y-b)*k*q) for x,y in p],fill=255)
         return np.asarray(im.resize((W,H),Image.BOX),np.float32)/255
+    def wide(q,b,k): y=np.mgrid[0:q.shape[0],0:q.shape[1]][0]/k+b; return np.where(y<482,project.box(q,5)>.02,q)   # the drawn edge of the arm must not stay behind on the shirt
     for v,layers in RECT.items():
         for n,box in layers.items():
             a,b,w,h,X,Y,k=box; W,H=round(w*k),round(h*k); c=np.asarray(A.crop((a,b,a+w,b+h)).resize((W,H),Image.BICUBIC),np.float32)/255; fg=(np.abs(c*255-BG).sum(-1)>62)|(mask([SIDE['shorts'][0][:-20]+[(323,775),(300,768),(240,756),(178,772)]+SIDE['shorts'][0][-3:]] if v=='side' else [BACK['shorts'][0][:7]+[(660,768),(700,776),(720,778),(727,763),(727,622)],[(1454-x,y) for x,y in BACK['shorts'][0][:7]+[(660,768),(700,776),(720,778),(727,763),(727,622)]]],box)>.5); dark=(c.max(-1)<.30)&(c[...,0]<c[...,2]*1.35+.02)
@@ -236,7 +239,7 @@ def sheet(path,out,expr):
             if n=='skin': m=mask([POLY['skin']],box)*(1-mask([POLY['ear'],POLY['band']],box))
             elif n=='hair': m=fg*(dark|((v=='back')&(c[...,0]>.55)&(c[...,2]<.25)))*((1-mask([POLY[q] for q in ('skin','ear','band')],box)) if v=='side' else 1)
             elif n=='arm': m=fg*mask([SIDE['arm'][0],hand],box)
-            elif n=='trunk': m=fg*(1-mask([[q for q in SIDE['arm'][0]],hand],box)*(np.mgrid[0:H,0:W][0]/k+b>456))*(1-mask([[(228,276),(228,322),(240,322),(262,306),(266,290),(281,290),(290,309),(298,323),(340,323),(340,276)]],box))
+            elif n=='trunk': m=fg*(1-wide(mask([[q for q in SIDE['arm'][0]],hand],box),b,k)*(np.mgrid[0:H,0:W][0]/k+b>456))*(1-mask([[(228,276),(228,322),(240,322),(262,306),(266,290),(281,290),(290,309),(298,323),(340,323),(340,276)]],box))
             elif n=='all': m=fg*(1-mask([[(600,270),(600,322),(684,324),(700,325),(720,330),(752,332),(782,322),(801,346),(860,290),(860,270)]],box))
             else: m=mask([POLY[n]],box)
             e=max(1,round(k*(1.7 if n=='hair' else .8 if n!='ear' else .6))); m=(project.box((m>.5).astype(np.float32),e)>.995).astype(np.float32)
@@ -263,7 +266,7 @@ def sheet(path,out,expr):
             if n=='skin':
                 for i,md in enumerate(('blink','happy')): put(expr(c,a,b,k,md),X+STEP*(i+1))
     # beside the body: what the arm hides in the drawing; there the shader falls back to the front and back paint when the arm swings away
-    a,b,w,h,X,Y,k=box=RECT['side']['trunk']; m=mask([SIDE['arm'][0],hand],box); H,W=m.shape; o[Y:Y+H,X+1860:X+1860+W]=(project.box((m>.5).astype(np.float32),2)>.99)[...,None]*255.
+    a,b,w,h,X,Y,k=box=RECT['side']['trunk']; m=mask([SIDE['arm'][0],hand],box); H,W=m.shape; m[:round((482-b)*k)]=0; o[Y:Y+H,X+1860:X+1860+W]=(project.box((m>.5).astype(np.float32),2)>.99)[...,None]*255.
     Image.fromarray(o.clip(0,255).astype(np.uint8)).save(out,quality=92)
 def expression(c,a,b,K,md):
     """closed lids and the laugh, painted over the drawn profile"""

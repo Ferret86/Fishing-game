@@ -2,7 +2,7 @@
 // It also fits the stance of the drawing (window.fit) and carries its painted planes over to the model's own texture sheets (window.project).
 import * as THREE from 'three'; import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'; import { PaintedMaterial } from './render/PaintedMaterial.js'; import STANCES from '../art/reference/stance.json';
 const q = new URLSearchParams(location.search), V3 = THREE.Vector3, Q4 = THREE.Quaternion, D2 = Math.PI / 180;
-const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1024, 1536); r.shadowMap.enabled = q.has('shadow'); document.body.append(r.domElement);
+const r = new THREE.WebGLRenderer({ antialias: !q.has('noaa'), preserveDrawingBuffer: true }); r.setPixelRatio(+(q.get("px") || 1)); r.setSize(1024, 1536); r.shadowMap.enabled = q.has('shadow'); document.body.append(r.domElement);
 const sc = new THREE.Scene(), BG = new THREE.Color('#55657c'); sc.background = BG;
 const sun = new THREE.DirectionalLight('#fff0dc', 1.75); sun.castShadow = q.has('shadow'); sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 14; sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: .1, far: 14 });
 sun.position.set(-2.2, 6.4, 4.2); sun.target.position.set(0, .9, 0); sc.add(sun, sun.target, new THREE.HemisphereLight('#dfe4f2', '#8d8078', 1.85));
