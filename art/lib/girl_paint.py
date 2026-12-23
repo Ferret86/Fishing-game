@@ -3,13 +3,12 @@ Light and planes come from the model and the game; only colour, features and sea
 import math
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
-from girl_head import CAM
 SKIN=np.array((168,99,60.)); DARK=(37,33,38); HAIR=np.array((41,40,45.)); BAND=np.array((233,104,36.)); TOP=np.array((74,70,114.)); DENIM=np.array((150,166,182.)); LINE=np.array((98,110,126.)); HEM=np.array((226,221,212.))
 SHOE=np.array((196,86,42.)); CREAM=np.array((228,209,186.)); LINING=np.array((112,122,134.))
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def over(c,col,a): a=np.clip(a,0,1)[:,None]; return c*(1-a)+np.asarray(col,float)*a
 # ------------------------------------------------ the features, drawn as clean shapes on the left half of the front drawing
-K=14; U0,V0,U1,V1=436,30,606,272
+K=14; U0,V0,U1,V1=376,10,566,262
 def smooth(p,n=8,closed=False):
     p=[np.array(q,float) for q in p]; o=[]; m=len(p); g=(lambda i:p[i%m]) if closed else (lambda i:p[min(max(i,0),m-1)])
     for i in range(m if closed else m-1):
@@ -36,36 +35,52 @@ class Layer:
         for i in range(n*1-1):
             for j in range(6): t=(i+j/6)/(n-1); x=q[i][0]+(q[i+1][0]-q[i][0])*j/6; y=q[i][1]+(q[i+1][1]-q[i][1])*j/6; r=ww(t)*K/2; d.ellipse((x-r,y-r,x+r,y+r),fill=255)
         s.put(m.filter(ImageFilter.GaussianBlur(blur*K)) if blur else m,col,k)
-def features(mode,side):
-    L=Layer(); sk=lambda f:tuple(SKIN*f)
-    # nose: under side and nostril; mouth; shade below the lip
-    L.poly([(440,200.3),(463,200),(471,200.3),(483.5,201.6),(481.5,205.5),(474,209.5),(466,212),(440,212.5)],sk(.70),.5)
-    L.poly(smooth([(469.5,207.5),(474,204.6),(481,204.6),(478,207.3),(471.5,209.3)],6,True),sk(.40),.35)
-    L.line(smooth([(480.5,193),(483.2,197),(483.8,201)]),.9,sk(.72),.5,.7)
-    L.poly(smooth([(440,236.4),(465,236.8),(476,235.8),(486,232),(481,239),(472,242.6),(440,243.6)],6),sk(.76),1.1,.8)
-    up=[(440,224),(460,221.6),(464,222.4),(467.5,220.8),(471.5,219.2),(480,219),(492,219.4),(499,217.6),(505.5,215.4),(500,220.4),(490,224.6),(480,227.6),(470,229.4),(440,230.2)]
-    lo=[(440,229.8),(470,229.2),(480,227.3),(490,224.3),(500.5,219.8),(497,225.5),(491,231),(483,235.4),(474,238.3),(440,239.6)]
-    mv=lambda p:[(463+(u-463)*.95,v-3.5+.072*max(u-463,0)) for u,v in p]; up,lo=mv(up),mv(lo)
-    L.poly(lo,(158,72,50),.12); L.poly(smooth(mv([(440,231.8),(470,231.2),(481,229),(489,226.8),(483,231.4),(472,234.6),(440,235.6)]),6),(182,92,68),.9,.8); L.poly(up,(136,63,47),.12)
-    L.line(smooth(mv([(440,230.2),(462,230),(472,229.2),(482,227),(491,223.8),(499,220),(505.5,216)])),lambda t:1.5+.5*min(1,3*(1-t)),(66,30,26),.2); L.line(mv([(502,213.8),(505,215.6),(507,217.6)]),1.3,(84,42,30),.35,.85)
-    # brow
-    L.poly([(481.2,135),(514.7,125.8),(521,130),(533.4,141.2),(517,136.4),(479.8,146.6)],DARK,.12)
-    # eye
-    L.disc((502,150),15,sk(.80),4.2,.55,ry=6)
-    if mode=='open':
-        L.line(smooth([(495,149.2),(502,146.6),(510,146.6),(517,148.8),(523,152.4)]),lambda t:1.5*math.sin(math.pi*min(max(t,.05),.95))+.3,sk(.66),.4,.9)
-        L.poly(smooth([(485.8,175.6),(487,168),(490.5,160.5),(495.5,154.6),(502,151.4),(509.5,150.4),(517,151.3),(523,153.8),(528,155.6)],8)+[(533.6,155.6),(530,160.2),(525,166.3),(521.5,170.2),(516,173.2),(498,176.9)],(33,28,30),.12)
-        W=L.mask(smooth([(487.3,175.4),(490,168.5),(493.4,162.6),(498,158.6),(504,156.2),(511,155.6),(517.5,157.8),(524.4,161.8)],8)+smooth([(524.4,161.8),(523.8,166),(521,170.4),(516,173.8),(509,175.9),(498,176.9),(487.3,175.4)],8),.12)
-        L.put(W,(244,227,206)); L.poly([(480,150),(530,150),(530,164.6),(518,160.4),(511,158.4),(500,159),(488,167)],(166,146,132),.5,.75,W)
-        ic=(503.8,165.4); L.disc(ic,11.3,(44,25,21),.15,1,W); L.disc(ic,9.9,(98,60,36),.35,1,W); L.disc((503.8,171.5),6.5,(126,80,48),2,.55,W,ry=4); L.poly([(488,150),(519,150),(519,161.5),(504,164),(488,161.5)],(33,27,28),1.4,.95,Image.fromarray(np.minimum(np.asarray(W),np.asarray(L.mask([(ic[0]+10.6*math.cos(t/10),ic[1]+10.6*math.sin(t/10)) for t in range(63)])))))
-        L.disc((503.4,163.6),6.9,(29,25,26),.25,1,W,ry=7.4); L.disc((503.8+(5.4 if side>0 else -4.4),161),2.8,(250,246,240),.18)
-    elif mode=='blink':
-        c=smooth([(486,171.5),(493,175.8),(502,178),(512,177),(521,172.6),(532,164.5)]); L.line(c,lambda t:2.0+1.4*math.sin(math.pi*t),(33,28,30),.15); L.line(smooth([(490,161),(500,157),(511,157),(521,161.5)]),1.2,sk(.68),.5,.8)
-    else:
-        c=smooth([(486.5,174),(491.5,166.4),(499,161.4),(508,160),(517,162.6),(524,168),(530.5,170.5)]); L.line(c,lambda t:2.4+2.0*math.sin(math.pi*t),(33,28,30),.15); L.line(smooth([(492,182.5),(503,184.4),(516,181.5)]),1.3,sk(.74),.6,.8); L.disc((520,193),9,(196,92,66),3.5,.45,ry=5)
-    L.disc((522,196),13,(190,98,66),6,.22,ry=8)
-    # hairline and sideburn under the hairband
-    L.poly([(436,30),(606,30),(606,84),(540,84),(515,88.6),(456,95),(436,97)],tuple(HAIR),.12)
+# the front drawing shows the head turned, bowed and tilted; measured from eyes, brows, nose, mouth and chin
+POSE=dict(yaw=math.radians(14.03),pitch=math.radians(0.96),roll=math.radians(3.53),s=1.1534,u0=482.89,v0=181.54)
+def T5(p): return [(320+a/5,30+b/5) for a,b in p]          # features are traced on a five times enlarged cut-out
+def drawn(P):
+    x,y,z=P[:,0],P[:,1]-252,262-P[:,2]; q=POSE; c,n=math.cos(q['yaw']),math.sin(q['yaw']); h=x*c+y*n; d=-y*c+x*n; v=z*math.cos(q['pitch'])+d*math.sin(q['pitch']); a,b=math.cos(q['roll']),math.sin(q['roll'])
+    return q['u0']+q['s']*(h*a-v*b),q['v0']-q['s']*(v*a+h*b)
+MARK=[((0,190,222),(722,538)),((0,179.5,297),(724,957)),((0,196,334),(768,1176)),((0,180,291),(717,908)),((0,172,278.5),(712,851)),
+ ((56,225.5,244.2),(1068,630)),((-56,225.5,244.2),(460,665)),((16.8,205.3,257.4),(833,729)),((-16.8,205.3,257.4),(652,742)),((30,205.5,294.8),(925,928)),((-30,205.5,294.8),(598,962)),
+ ((14,191.2,225.9),(803,554)),((-14,191.2,225.9),(640,565)),((16.5,187,281.5),(818,858)),((-16.5,187,281.5),(640,855))]
+_K=[None]
+def onto(P):
+    """place on the front drawing for points of the head: the measured pose plus a small, smooth correction that hits every landmark"""
+    if _K[0] is None:
+        from scipy.interpolate import RBFInterpolator
+        A=np.array([m[0] for m in MARK]+[(x,230,y) for x in (-62,0,62) for y in (165,350)]+[(-64,270,260),(64,270,260)],float); u,v=drawn(A); t=np.array(T5([m[1] for m in MARK])); D=np.zeros((len(A),2)); D[:len(t)]=t-np.c_[u,v][:len(t)]; _K[0]=RBFInterpolator(A[:,[0,2]],D,kernel='thin_plate_spline')
+    u,v=drawn(P); d=_K[0](P[:,[0,2]]); return u+d[:,0],v+d[:,1]
+EYE={1:dict(lid=[(831,730),(842,694),(862,655),(893,623),(940,606),(990,606),(1030,624)],wing=[(1068,629),(1046,662),(1024,694)],white=[(836,729),(850,694),(872,664),(905,642),(955,634),(1000,642),(1026,666),(1014,697),(984,722),(944,733),(886,735)],iris=(918,684),hi=(948,657),crease=[(858,626),(890,596),(945,581),(1000,588),(1044,612)],brow=[(808,525),(974,480),(1008,498),(1068,556),(985,530),(798,583)],
+  shut=[(836,715),(868,735),(915,745),(965,738),(1010,714),(1064,668)],fold=[(858,662),(905,642),(960,641),(1010,662)],smile=[(838,728),(862,690),(900,664),(945,658),(990,674),(1022,700),(1058,712)],bag=[(870,766),(925,774),(985,760)],blush=(1005,820)),
+ -1:dict(lid=[(655,745),(646,708),(628,668),(598,640),(560,626),(520,630),(488,646)],wing=[(460,665),(478,690),(498,716)],white=[(649,742),(637,704),(616,674),(585,657),(545,655),(510,664),(490,690),(502,716),(526,738),(560,750),(605,751)],iris=(580,701),hi=(607,682),crease=[(640,644),(614,615),(565,602),(515,610),(478,634)],brow=[(632,538),(505,502),(474,520),(425,578),(490,553),(648,592)],
+  shut=[(650,730),(622,752),(580,762),(538,756),(500,734),(462,692)],fold=[(632,680),(590,660),(545,660),(505,682)],smile=[(652,742),(630,706),(596,682),(556,676),(518,692),(492,718),(464,730)],bag=[(624,782),(575,790),(522,778)],blush=(510,840))}
+def features(mode):
+    L=Layer(); sk=lambda f:tuple(SKIN*f); w=lambda f:f/5   # w: widths measured in the enlarged cut-out
+    # nose: under side with two soft nostrils, bridge of the nose
+    L.poly(T5([(640,856),(672,850),(735,850),(780,853),(819,859),(792,884),(757,894),(718,911),(690,895),(655,873)]),sk(.70),.35)
+    L.poly(T5([(752,874),(812,865),(782,887),(748,893)]),sk(.50),.55,.85); L.poly(T5([(650,864),(676,874),(694,893),(668,884)]),sk(.52),.55,.8)
+    # mouth
+    L.poly(smooth(T5([(640,1030),(700,1050),(760,1052),(840,1030),(800,1066),(735,1076),(680,1064)]),6,True),sk(.74),1.3,.75)
+    up=[(598,962),(645,966),(698,955),(724,960),(752,949),(805,946),(862,940),(905,930),(925,928)]; mid=smooth([(598,962),(640,984),(690,996),(745,998),(800,990),(858,970),(900,944),(925,928)],6)
+    low=smooth([(612,970),(632,1000),(662,1026),(700,1042),(742,1047),(795,1036),(842,1012),(880,976),(912,938)],6)
+    L.poly(T5(mid+low[::-1]),(182,82,53),.12); L.poly(smooth(T5([(660,1008),(740,1014),(830,996),(795,1024),(740,1034),(690,1026)]),6,True),(204,100,68),1.1,.7); L.poly(T5(up+mid[::-1]),(120,52,35),.12)
+    L.line(T5(mid),lambda t:.5+.7*math.sin(math.pi*t),(66,28,20),.3,.85); L.line(T5([(903,914),(922,926),(938,940)]),.9,(88,44,28),.4,.8); L.line(T5([(594,956),(604,966)]),.9,(88,44,28),.4,.7)
+    for sd,e in EYE.items():
+        L.poly(T5(e['brow']),DARK,.12); W5=lambda k:smooth(T5(e[k]),8); lid=W5('lid'); n=e['iris']
+        if mode=='open':
+            L.poly(smooth(T5(e['crease']),8)+lid[::-1],sk(.80),.9,.55); L.line(W5('crease'),lambda t:1.2*math.sin(math.pi*min(max(t,.05),.95))+.2,sk(.62),.45,.8)
+            L.poly(lid+T5(e['wing'])+T5(e['white'][5:7] if sd>0 else e['white'][4:6]),(31,25,27),.12); n_=6 if sd>0 else 6; q=T5(e['white']); W=L.mask(smooth(q[:n_+1],8)+smooth(q[n_:]+q[:1],8)[1:],.14); L.put(W,(255,243,222))
+            q=T5(e['white']); L.line(smooth(q[1:7],8),2.6,(150,128,112),.7,.0); c=T5([n])[0]
+            L.poly(lid+[(x,y+4.2) for x,y in lid[::-1]],(120,98,86),.6,.55,W)
+            L.disc(c,10.6,(40,22,18),.15,1,W); L.disc(c,9.4,(92,50,29),.4,1,W); L.disc((c[0],c[1]+5.5),6,(120,70,40),1.8,.6,W,ry=3.6)
+            L.disc((c[0]+.4*sd,c[1]-2.4),7.2,(24,18,19),.35,1,W,ry=7.4); I=L.mask([(c[0]+10.6*math.cos(t/10),c[1]+10.6*math.sin(t/10)) for t in range(63)],.12); I=Image.fromarray(np.minimum(np.asarray(W),np.asarray(I))); L.poly([(c[0]-12,c[1]-14),(c[0]+12,c[1]-14),(c[0]+12,c[1]-5.4),(c[0]+7,c[1]-3.4),(c[0]-7,c[1]-3.4),(c[0]-12,c[1]-5.4)],(26,20,22),.5,1,I)
+            L.line(lid,lambda t:1.5+1.2*math.sin(math.pi*t),(31,25,27),.12); L.disc(T5([e['hi']])[0],2.5,(246,244,240),.18)
+        elif mode=='blink': L.line(W5('shut'),lambda t:1.6+1.3*math.sin(math.pi*t),(33,28,30),.15); L.line(W5('fold'),1.1,sk(.68),.5,.8)
+        else: L.line(W5('smile'),lambda t:2.0+1.8*math.sin(math.pi*t),(33,28,30),.15); L.line(W5('bag'),1.2,sk(.74),.6,.8); L.disc(T5([e['blush']])[0],9,(196,92,66),3.5,.45,ry=5)
+        L.disc(T5([e['blush']])[0],13,(190,98,66),6,.16,ry=8)
+    # hairline under the hairband
+    L.poly(T5([(300,-100),(1200,-100),(1200,330),(1085,385),(975,297),(790,322),(695,326),(560,350),(300,420)]),tuple(HAIR),.12)
     return np.dstack([np.asarray(L.im),np.asarray(L.a)]).astype(np.float32)
 def look(F,u,v):
     x=np.clip((u-U0)*K-.5,0,F.shape[1]-1.01); y=np.clip((v-V0)*K-.5,0,F.shape[0]-1.01); i,j=x.astype(int),y.astype(int); a,b=(x-i)[:,None],(y-j)[:,None]
@@ -77,19 +92,17 @@ def inside(px,py,poly):
     for (a,b),(c,e) in zip(poly,poly[1:]+poly[:1]):
         if e!=b: w^=((b>py)!=(e>py))&(px<(c-a)*(py-b)/(e-b)+a)
     return ss(-E_,E_,np.where(w,d,-d))
-# the drawn planes of the face, traced on a five times enlarged cut-out of the front drawing: corners, brightness
+# the drawn planes of the face, traced on the enlarged cut-out: corners, brightness
 PLANES=[
- ([(1005,672),(790,700),(872,775),(905,860),(935,858)],.955),                                    # lower cheek
- ([(712,560),(716,702),(768,706),(742,610)],.90),                                                # side of the nose
- ([(660,555),(712,560),(716,702),(560,702),(620,560)],1.07),                                     # ridge of the nose
- ([(700,440),(750,432),(925,380),(1015,405),(1015,480),(900,452),(800,480),(778,575),(742,610),(712,560)],.90),   # eye socket
+ ([(785,725),(790,780),(819,857),(748,851),(765,790)],.88),([(695,715),(672,850),(640,856),(668,800),(690,745)],.84),([(695,715),(785,725),(765,790),(748,851),(672,850)],1.0),   # nose
+ ([(798,585),(985,530),(1068,556),(1088,650),(1050,745),(830,750),(785,725),(785,620)],.93),([(648,592),(520,565),(430,600),(440,750),(655,760),(695,715),(690,640)],.90),   # eye sockets
+ ([(1060,830),(880,838),(945,925),(1000,985)],.955),([(450,850),(600,874),(590,950),(500,985)],.94),   # lower cheeks
+ ([(690,1078),(835,1078),(860,1200),(690,1200)],1.03),   # chin
 ]
 def face(P,F):
-    x=np.abs(P[:,0]); y,z=P[:,1]-252,1100-P[:,2]; c,s=math.cos(CAM['yaw']),math.sin(CAM['yaw']); d=-y*c+x*s; u=CAM['u0']+CAM['s']*(x*c+y*s); v=CAM['v0']-CAM['s']*(z*math.cos(CAM['pitch'])+d*math.sin(CAM['pitch']))+.043*x
-    col=np.repeat(SKIN[None],len(P),0)
-    for q,f in PLANES: col*=1+(f-1)*inside(u,v,[(330+a/5,60+b/5) for a,b in q])[:,None]*(P[:,1]<276)[:,None]
-    for sd in (1,-1):
-        m=(P[:,0]>=0) if sd>0 else (P[:,0]<0); q=look(F[sd],u[m],v[m]); a=q[:,3:]/255*(P[m,1]<276)[:,None]; col[m]=col[m]*(1-a)+q[:,:3]*a
+    x=np.abs(P[:,0]); u,v=onto(P); col=np.repeat(SKIN[None],len(P),0); fr=P[:,1]<276
+    for q,f in PLANES: col*=1+(f-1)*inside(u,v,T5(q))[:,None]*fr[:,None]
+    q=look(F,u,v); a=q[:,3:]/255*(fr&((x<37)|(P[:,2]<276)))[:,None]; col=col*(1-a)+q[:,:3]*a
     # sideburn, traced on the side drawing
     a=inside(P[:,1],P[:,2],[(236,176),(243,196.5),(238.5,215.5),(250,229.6),(252.3,260.6),(261,260.6),(267,246),(300,246),(300,176)])*(x>40); return over(col,HAIR,a)
 # ------------------------------------------------ body and clothes
@@ -141,7 +154,7 @@ def shoe(P):
     r=np.hypot((sx-284)/13.6,(sy-1294)/15.8); sidew=np.abs(w)>12; c=over(c,SHOE*.78,sidew*(1-ss(1.06,1.10,r))); return over(c,CREAM,sidew*(1-ss(.98,1.02,r)))
 def flat(col): return lambda P:np.repeat(np.asarray(col,float)[None],len(P),0)
 def sole(P): c=flat(CREAM)(P); return stroke(c,CREAM*.80,np.abs(P[:,2]-1346.5),1.4)
-def neck(P): c=flat(SKIN)(P); return over(c,SKIN*.70,.75*(1-ss(322,352,P[:,2]))*(1-ss(262,290,P[:,1])))
+def neck(P): c=flat(SKIN)(P); return over(c,SKIN*.60,.9*(1-ss(330,356,P[:,2]+(P[:,1]-250)*.3))*(1-ss(272,300,P[:,1])))
 def hem(P): return flat(HEM)(P)
 def band(P): return flat(BAND)(P)
 FN=dict(cap=flat(SKIN*.80),top=cloth_top,skin2=belly,denim=denim,shoe=shoe,sole=sole,neck=neck,hem=hem,band=band,hair=flat(HAIR),lining=flat(LINING),arm=flat(SKIN),hand=flat(SKIN),leg=flat(SKIN),ear=flat(SKIN),cup=flat(SKIN*.72))

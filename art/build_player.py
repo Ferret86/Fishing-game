@@ -83,11 +83,13 @@ def build():
         if under(i): fu[j]=[(1024+V_[k][0]*4,1500+V_[k][1]*1.5) if 0 else (300+V_[k][0]*4,1990-(V_[k][1]-190)*1.0) for k in F[i]]
     fp=np.array([[A[k] for k in F[i]] for i in ff])
     for mode,out in (('open',d+'/face.png'),('blink',f'{R}/public/assets/player_blink.jpg'),('happy',f'{R}/public/assets/player_happy.jpg')):
-        Q={s:PT.features(mode,s) for s in (1,-1)}; im=PT.raster(FS,ff,fu,fp,lambda i,P:PT.face(P,Q)*tone(ff[i]),PT.SKIN); im.save(out,**({'quality':92} if out.endswith('jpg') else {}))
+        Q=PT.features(mode); im=PT.raster(FS,ff,fu,fp,lambda i,P:PT.face(P,Q)*tone(ff[i]),PT.SKIN); im.save(out,**({'quality':92} if out.endswith('jpg') else {}))
     su=smart_uv(V_,F,bb,BS); bu=np.array([[(a*BS,(1-b)*BS) for a,b in u] for u in su]); PT.raster(BS,bb,bu,np.array([[A[k] for k in F[i]] for i in bb]),lambda i,P:PT.FN[T[bb[i]]](P)*tone(bb[i]),PT.SKIN).save(d+'/body.png')
     for j,i in enumerate(ff): UV[i]=[(a/FS,1-b/FS) for a,b in fu[j]]
     for j,i in enumerate(bb): UV[i]=su[j]
-    from PIL import Image; Image.new('RGB',(8,8),tuple(int(c) for c in PT.HAIR)).save(d+'/hair.png')
+    from PIL import Image; hr=Image.new('RGB',(128,16)); [hr.paste(tuple(int(c*(.62+.62*k/7)) for c in PT.HAIR),(k*16,0,k*16+16,16)) for k in range(8)]; hr.save(d+'/hair.png')   # eight shades: every facet of the hair has its own
+    for i,t in enumerate(T):
+        if t=='hair': A_,B_,C_=(np.array(pos(V_[k])) for k in F[i]); w=np.cross(B_-A_,C_-A_); w/=np.linalg.norm(w)+1e-9; k=int(np.clip(4.1+2.6*w[2]-.9*w[1]*0+((i*7919)%5-2)*.42,0,7)); UV[i]=[((k+.5)/8,.5)]*3
     m=Mesh(); tagv={}
     for f,t in zip(F,T):
         for k in f: tagv.setdefault(k,t)
@@ -97,7 +99,7 @@ def build():
     m.add([pos(V_[k]) for k in keep],[tuple(ix[k] for k in f) for f in F],'body',[(0,0)]*0 or [UV[i] or [(.5,.5)]*3 for i in range(len(F))],sm=lambda i:SM[T[i]],w=ws)
     m.mat=['face' if t=='skin' else 'hair' if t=='hair' else 'body' for t in T]
     m.nrm={i:[V(q) for q in n] for i,n in NP.items() if T[i] not in ('shoe',)}
-    a=ao(m,.16,32,.55,floor=0,tint=(.56,.46,.56))
+    a=ao(m,.16,32,.55,floor=0,tint=(.56,.46,.56)); a=[[tuple(1-(1-c)*.4 for c in q) for q in r] if t=='skin' else r for r,t in zip(a,T)]   # little shade on the face, so the eyes stay clear
     ob=to_object(m,'player',images(['body','face','hair'],d),a); BC.HERO[0]=1; hz=BC.HDZ; BC.HDZ=0; BC.rig('player',ob); BC.HDZ=hz
     me=ob.data; me.calc_loop_triangles(); n=len(me.loop_triangles); export(f'{R}/public/assets/player.glb',f'{R}/art/blend/player.blend')
     p=f'{R}/docs/triangle-counts.json'; o=json.load(open(p)); o['player']=n; json.dump(o,open(p,'w'),indent=1)
