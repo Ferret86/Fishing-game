@@ -42,8 +42,10 @@ def settle(draw,T,A,F,N):
 def finish(c,P,n,draw,amount,hue=.6):
     """c: colour as it should look from the front -> texture"""
     flat=lin(c)/FRONT; g=1+.05*np.sin(P@[.21,.13,.17])*np.sin(P@[-.11,.19,.23]); flat=flat*g[:,None]
-    if np.any(amount): l,a=draw.tone(P,n,flat); u=l.mean(1)[:,None]; l=np.clip(u+(l-u)*hue,-.85,.7 if hue<.8 else 1.3); flat=flat*np.exp(l*(a*amount)[:,None])
-    return srgb(np.clip(flat,0,1))
+    if np.any(amount):
+        l,a=draw.tone(P,n,flat); u=l.mean(1)[:,None]; l=np.clip(u+(l-u)*hue,-.85,.7 if hue<.8 else 1.3)
+        flat=flat*np.exp(l*(a*amount)[:,None])
+    return srgb(np.clip(flat/np.maximum(1,flat.max(1)/.9)[:,None],0,1))   # too bright: scale all three, cutting red alone would turn the yellow coat green
 def ribs(P,c,pitch,ax,k=.62): t=ax/pitch; e=np.abs(t-np.round(t)); return c*(1-(1-k)*np.clip(1-e/.13,0,1))[:,None]
 def body(t,P,n,draw):
     x,y,z=P.T; c=np.tile(np.array(C[BASE.get(t,'navy')],float),(len(P),1)); am=AMOUNT.get(t,0)
