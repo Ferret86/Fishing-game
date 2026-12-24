@@ -9,21 +9,24 @@
 <body>
 <canvas id="gl" aria-label="Tangerine Bay"></canvas>
 <div id="hud" hidden>
-  <div id="purse" class="cut"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 1h7l5 6-1 8-6 4-8-2-3-7z" fill="#f0b22c"/><path d="M8 4h5l3 4-1 5-4 3-5-2-2-4z" fill="#ffd873"/></svg><b id="coins">0</b><i></i><span id="clock"></span></div>
-  <div id="bucket" class="cut"></div>
+  <div id="tl">
+    <div id="purse" class="cut"><div id="dial"><i class="orb"></i><i class="sea"></i></div><span id="clock"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f0b22c" d="M8 2h8l6 7-1 8-7 5-8-2-4-6 1-7z"/><path fill="#ffd873" d="M9 5h6l4 5-1 5-4 4-6-2-3-4 1-5z"/><path fill="#f0b22c" d="M11 8h3l1 7h-4z"/></svg><b id="coins">0</b></div>
+    <div id="bucket" class="cut"></div>
+    <div id="where" class="cut"></div>
+    <div id="crew"></div>
+  </div>
   <div id="quest" class="cut"></div>
-  <div id="crew"></div>
   <div id="prompt"></div>
-  <div id="charge"><i></i></div>
+  <div id="charge"><span></span><div><i></i></div></div>
   <div id="bite">!</div>
-  <div id="fight"><div class="bar"><i class="safe"></i><i class="needle"></i></div><div class="row"><span class="l">◀</span><span class="d"></span><span class="r">▶</span></div><p></p></div>
+  <div id="fight"><div class="bar"><i class="safe"></i><i class="needle"></i></div><div class="way"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#2f8f8b" d="M2 12l5-5 7-1 5 5 4-4-1 5 1 5-4-4-5 5-7-1z"/><path fill="#7fc4b8" d="M2 12l5-5 7-1 5 5z"/><path fill="#1f5f78" d="M10 6l3-3 3 4zM10 18h4v3z"/><path fill="#fbf1de" d="M6 10h2v2H6z"/></svg></div><div class="row"><span class="l">◀</span><span class="d"></span><span class="r">▶</span></div><p></p></div>
   <div id="tip" class="cut"></div>
 </div>
 <div id="tags"></div>
 <div id="toast" role="status"></div>
-<div id="touch"><div id="stick"><i></i></div><button data-k="menu" class="cut tm">≡</button><button data-k="journal" class="cut tj"></button><button data-k="cancel" class="cut tc">✕</button><button data-k="fish" class="cut tf" style="display:none"></button><button data-k="use" class="cut tu"></button><button data-k="act" class="cut ta"></button></div>
+<div id="touch"><div id="stick"><i></i></div><button data-k="menu" class="cut tm" aria-label="Menu"></button><button data-k="journal" class="cut tj" aria-label="Journal"></button><button data-k="cancel" class="cut tc" aria-label="Cancel"></button><button data-k="fish" class="cut tf" style="display:none"></button><button data-k="use" class="cut tu"></button><button data-k="act" class="cut ta"></button></div>
 <div id="panel"></div>
-<div id="load"><h1>Tangerine Bay</h1><div class="track"><i></i></div></div>
+<div id="load"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f49a4c" d="M8 5h8l5 5v6l-5 6H8l-5-6v-6z"/><path fill="#ffb867" d="M8 5h5l-3 8-7 1v-4z"/><path fill="#c9511f" d="M21 11v5l-5 6H9l7-5z"/><path fill="#4f8a45" d="M12 6l2-5 7 0-3 5z"/><path fill="#7fb25a" d="M12 6l2-5 3 2z"/><path fill="#7a4a2a" d="M11 2h2v4h-2z"/></svg><h1>Tangerine Bay</h1><div class="track"><i></i></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

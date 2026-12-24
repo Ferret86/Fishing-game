@@ -14,4 +14,4 @@ Noch zu tun:
 8. Namen "Tangerine Bay" auf Marken und vorhandene Spiele prüfen.
 9. Shopseite: Grafiken, Trailer, Altersfreigabe, Angaben zur Nutzung von KI bei der Entwicklung (Steam fragt danach).
 
-Schriften: Fredoka und Nunito, SIL Open Font License; Lizenztexte in die Credits aufnehmen. three.js: MIT.
+Schriften: Londrina Solid und Nunito, SIL Open Font License; Lizenztexte in die Credits aufnehmen. three.js: MIT.

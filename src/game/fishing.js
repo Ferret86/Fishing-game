@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { FISH, ORDER, RODS, BAITS } from './data.js'; import { PaintedMaterial } from '../render/PaintedMaterial.js'; import { angDiff } from './actor.js'; import { Tackle, BUTT, own, wiggle, bendAt, FLAT } from './tackle.js'; import { specimen, measure, draw, grown, grow, dress, discard } from './specimen.js'; import { Harpoon } from './harpoon.js';
+import * as THREE from 'three'; import { FISH, ORDER, RODS, BAITS, WATERS, lives } from './data.js'; import { PaintedMaterial } from '../render/PaintedMaterial.js'; import { angDiff } from './actor.js'; import { Tackle, BUTT, own, wiggle, bendAt, FLAT } from './tackle.js'; import { specimen, measure, draw, grown, grow, dress, discard } from './specimen.js'; import { Harpoon } from './harpoon.js';
 const V = THREE.Vector3, Q = THREE.Quaternion, M = THREE.Matrix4, { clamp, lerp, damp } = THREE.MathUtils, up = new V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 /** critically damped spring: s = {x, v} runs after t without overshoot, w: how briskly */
 const spring = (s, t, w, dt) => { const f = 1 + 2 * dt * w, o = dt * w * w, h = dt * o, d = 1 / (f + h), x = (f * s.x + dt * s.v + h * t) * d; s.v = (s.v + o * (t - s.x)) * d; s.x = x; return x; };
@@ -28,9 +28,10 @@ export class Fishing {
   /** stop fishing; the float is wound back and hooked into its keeper while she is already free to walk */
   cancel(lost) { const G = this.G; if (this.st === 'show') return; if (this.spear) { const away = this.st === 'fight'; this.drop(); this.tension = 0; G.ui.fight(null); G.ui.bite(false); if (away && this.at === 'away') { this.st = 'pull'; this.ct = 0; return; } this.hp.cancel(); this.st = 'off'; G.me.mode = 'idle'; return; } const was = this.st; this.st = 'off'; this.drop(); G.me.mode = 'idle'; this.tension = 0; if (was !== 'off') { if (lost) { this.float('lost'); this.lostT = 1.3; } else { this.float('back'); if (this.back0.distanceTo(this.tk.tip) > 1.2) this.tk.spinV = 26; } } G.ui.fight(null); G.ui.charge(null); G.ui.bite(false); }
   float(m) { this.bm = m; this.bk = 0; this.back0 = this.bob.position.clone(); this.tk.bobV.set(0, 0, 0); this.bob.visible = m !== 'lost'; }
-  pick(z) {
-    const G = this.G, s = G.save, h = s.hour, w = h > 5.5 && h < 17.3 ? 'd' : h >= 17.3 && h < 20.6 ? 'e' : 'n', b = BAITS[s.bait], L = ORDER.map((k) => { const f = FISH[k]; let v = f.z.includes(z) && f.when.includes(w) ? f.w : 0; if (f.r) v *= b.rare ** (f.r * .6) * (s.lucky ? 1.25 : 1); else if (k === 'boot') v /= b.rare; if (f.r === 3 && RODS[s.rod].power < .7) v *= .3; if (G.needs(k)) v *= f.r === 3 ? 2.2 : 3.6; return v; });
-    if (!s.caught) return 'sardine'; return draw(L);
+  /** which fish takes the bait: kind of water, depth, time of day and bait decide */
+  pick(z, dep = 5) {
+    const G = this.G, s = G.save, h = s.hour, w = h > 5.5 && h < 17.3 ? 'd' : h >= 17.3 && h < 20.6 ? 'e' : 'n', b = BAITS[s.bait], L = ORDER.map((k) => { const f = FISH[k]; let v = f.when.includes(w) ? (f.at[z] || 0) * lives(f, dep) : 0; if (!this.spear && !f.b.includes(b.key)) v *= .3; if (f.r) v *= b.rare ** (f.r * .6) * (s.lucky ? 1.25 : 1); else if (k === 'boot') v /= b.rare; if (f.r === 3 && RODS[s.rod].power < .7) v *= .3; if (G.needs(k)) v *= f.r === 3 ? 2.2 : 3.6; return v; });
+    if (!s.caught && z === 'pier') return 'sardine'; return draw(L);
   }
   cast() {
     const G = this.G, s = G.save, R = RODS[s.rod]; let d = lerp(3.4, R.cast, this.charge); const p = G.anchor(), sy = Math.sin(this.dirY), cy = Math.cos(this.dirY); for (let k = 0; k < 40 && !this.water(p.x, p.z, this.dirY, d); k++) d += d > R.cast - .5 ? -d * .5 : .5;
@@ -38,7 +39,7 @@ export class Fishing {
     // wound up behind the shoulder → drive forward → stop at eleven o'clock → follow the float down. [t, pitch, x, y, z, yaw, twist, lean, hip forward]
     const c = this.charge, a = [this.pit.x, this.px.x, this.py.x, this.pz.x, this.yw.x, this.tws.x, this.lns.x, -.05]; this.keys = [[0, ...a], [.07, a[0] + .10 + .08 * c, a[1], a[2] + .015, a[3] - .02, a[4], a[5] - .05, a[6] + .05, -.055], [.27, 1.12, -.15, 1.37, .33, .06, .16, -.35, .06], [.40, .60, -.12, 1.25, .42, 0, .30, -.60, .09], [.66, .36, -.12, 1.16, .43, 0, .26, -.55, .085], [1.30, .50, -.14, 1.09, .36, 0, .06, -.10, .02]];
   }
-  hookFish() { const k = this.pick(this.zone), z = { reef: .02, bay: .02, deep: .04, abyss: .06 }[this.zone] || 0; this.take(specimen(k, z + { shrimp: .02, glow: .04 }[this.G.save.bait] || z)); }
+  hookFish() { this.take(specimen(this.pick(this.zone, this.dep), WATERS[this.zone].size + ({ shrimp: .02, glow: .04 }[this.G.save.bait] || 0))); }
   /** this one is on the line */
   take(o) { this.ind = o; this.sp = o.k; this.cm = o.cm; this.q = o.q; this.str = FISH[o.k].str * lerp(.78, 1.25, o.q) * (1 + .06 * o.c); return o; }
   /** rod held with the butt against the belly, so that it pivots there: grip position for a given pitch and yaw */
@@ -73,7 +74,7 @@ export class Fishing {
     const A = me.angler; A.tw = this.tws.x; A.lean = this.lns.x; A.hip = hip; A.open = S === 'charge' || S === 'cast' || S === 'fight' || S === 'bite' ? 1 : .75; this.pull = damp(this.pull, load, 14, dt); if (left !== this.lm) { this.lm = left; this.lk = 0; this.LA.H.copy(this.L.H); this.LA.m.copy(this.L.m); this.LA.n.copy(this.L.n); }
     T.turn(dt, this.give || 0); this.give = 0; T.spinV = damp(T.spinV, 0, 7, dt); if (S !== 'wait') this.shadow.material.opacity = damp(this.shadow.material.opacity, S === 'fight' && this.jump <= 0 ? .42 : 0, 5, dt);
   }
-  land() { const G = this.G, p = this.bob.position, W = G.world; this.st = 'wait'; this.ct = 0; this.bm = 'water'; W.splash(p.x, p.z, .6); G.sfx.plop(); this.zone = W.zone(p.x, p.z); const s = G.save; if (s.bait !== 'worm') { if (s.baits[s.bait] > 0) s.baits[s.bait]--; else s.bait = 'worm'; } this.wait(); G.ui.hud(); G.tip('wait'); }
+  land() { const G = this.G, p = this.bob.position, W = G.world; this.st = 'wait'; this.ct = 0; this.bm = 'water'; W.splash(p.x, p.z, .6); G.sfx.plop(); this.zone = W.zone(p.x, p.z); this.dep = W.depth(p.x, p.z); const s = G.save; if (s.bait !== 'worm') { if (s.baits[s.bait] > 0) s.baits[s.bait]--; else s.bait = 'worm'; } this.wait(); G.ui.hud(); G.tip('wait'); }
   wait(again) { const b = BAITS[this.G.save.bait]; this.hookFish(); this.wt = (again ? rnd(2.5, 5) : rnd(3.2, 9.5)) * b.wait + .8; this.wt *= this.G.fast || 1; this.nib = (Math.random() * 3.4) | 0; this.sa = Math.random() * 6; }
   dist2() { const p = this.G.me.o.position; return Math.hypot(this.fp.x - p.x, this.fp.z - p.z); }
   /** rope through the hands */

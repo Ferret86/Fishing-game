@@ -16,7 +16,7 @@ export class Shoal {
   inHull(b, x, z, m) { const dx = x - b.o.position.x, dz = z - b.o.position.z, s = Math.sin(b.yaw), c = Math.cos(b.yaw); return Math.abs(dx * s + dz * c) < b.L / 2 + m && Math.abs(dx * c - dz * s) < b.spec.W / 2 + m; }
   spawn(p) {
     const G = this.G; for (let i = 0; i < 10; i++) {
-      const a = rnd(0, 6.283), r = rnd(5.5, 12.5), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (!this.free(x, z)) continue; const k = G.fishing.pick(G.world.zone(x, z)); if (k === 'boot') continue; const f = FISH[k]; if (G.fishing.spear && f.len[1] < 50 && Math.random() < .65) continue; const n = f.r === 0 && f.len[1] < 50 ? 2 + (Math.random() * 2 | 0) : 1, yaw = rnd(0, 6.283), lead = {};
+      const a = rnd(0, 6.283), r = rnd(5.5, 12.5), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (!this.free(x, z)) continue; const D = G.world.depth(x, z), k = G.fishing.pick(G.world.zone(x, z), D); if (k === 'boot') continue; const f = FISH[k]; if (f.y === 'f' ? D > 4 || Math.random() < .4 : f.y === 'm' && Math.random() < .45) continue; if (G.fishing.spear && f.len[1] < 50 && Math.random() < .65) continue; const n = f.r === 0 && f.len[1] < 50 ? 2 + (Math.random() * 2 | 0) : 1, yaw = rnd(0, 6.283), lead = {};
       for (let j = 0; j < n && this.list.length < 12; j++) { const u = x + (j ? rnd(-.8, .8) : 0), w = z + (j ? rnd(-.8, .8) : 0); if (j && !this.free(u, w)) continue; this.add(specimen(k, .03), u, w, yaw + rnd(-.2, .2), lead); } return; }
   }
   add(ind, x, z, yaw, lead = {}) {
