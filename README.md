@@ -39,7 +39,8 @@ Auf Touchgeräten erscheinen eigene Knöpfe.
 
 ## Fische, Boote, Harpune
 
-- 50 Fänge. Jeder ist ein Einzelstück: Länge, Gewicht, Körperform, Farbe, Zeichnung und Narben hängen davon ab, wie alt und wie gut genährt er ist. Große bringen mehr Geld.
+- 50 Fänge. Jede Art lebt, wo sie hingehört: nach Wassertiefe, Entfernung zum Ufer, Untergrund und Tageszeit. Am Strand beißen nur kleine Uferfische, Hochseefische erreicht man erst mit einem seetüchtigen Boot. Das Fischalbum zeigt zu jedem Fang, wo er steht.
+- Jeder Fang ist ein Einzelstück: Länge, Gewicht, Körperform, Farbe, Zeichnung und Narben hängen davon ab, wie alt und wie gut genährt er ist. Große bringen mehr Geld.
 - Fünf Boote bei Bruno: Ruderboot (65 Münzen, etwa nach vier Fängen), Segeljolle (320), Clementine (950), Fischkutter (2800), Traumschiff Aurora (7500). Jedes kommt weiter hinaus, die letzten beiden bis in die offene See mit eigenen Arten.
 - Die Harpune (420) trifft Fische, die man im Wasser sieht. Sie braucht keinen Köder.
 
@@ -61,6 +62,8 @@ Im Menü „Gemeinsam spielen“ wählt man einen Namen und eine Bucht. Wer dies
 - `src/render/fx.js` gemeinsame Werte und Shader-Bausteine: Rauschen, Caustics, Luftperspektive, weiche Schatten mit Kontakthärte.
 - `src/render/scenery.js` Boden-Splatkarte, Gras und Blumen (Alpha-Maske), projizierte Decals, Glühwürmchen.
 - `src/render/water.js` Wasser: planare Spiegelung, durchscheinender Meeresgrund mit Caustics, Schaum, Meeresleuchten bei Nacht.
+- `src/render/horizon.js` Wolken sowie Wald, Felsen und Häuschen auf den Inseln, jeweils ein einziger Zeichenaufruf.
+- `tools/bench.cjs` misst Zeichenaufrufe, Dreiecke und Bildzeit an neun festen Blickpunkten, `tools/waters.cjs` prüft das Vorkommen der Fische, `tools/gait.cjs` ob die Füße beim Gehen auf dem Boden bleiben.
 - `src/game/` Figur, Welt, Angeln, Boot, Ton, Oberfläche. Fische, Preise und Aufträge stehen in `data.js`.
   `rig.js` stellt Gelenke, Arme, Beine, Hände und Finger; `actor.js` hält die Füße am Boden und führt Körperhaltungen; `tackle.js` ist die Rute mit Biegung, Rolle, Kurbel, Schnur und Schwimmer; `fishing.js` verbindet beides: Die rechte Hand führt die Rute, die linke findet Kurbel, Griff oder Fisch.
   `specimen.js` macht aus einer Art ein einzelnes Tier (Größe, Gewicht, Form, Farbe), `boat.js` ist die Flotte samt Seezeichen, `harpoon.js` die Harpune, `shoal.js` sind die sichtbaren Fische im Wasser.
