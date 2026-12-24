@@ -1,9 +1,10 @@
-"""The sixteen catches. Shapes and colours of every species are written out by hand below; art/lib/fish.py holds the tools."""
+"""The thirty-two catches. Shapes and colours of every species are written out by hand below; art/lib/fish.py holds the tools."""
 import sys, os, math, json, random
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+'/art/lib')
 from fish import *
 ENV=os.environ.get('ART_TMP','/tmp/art_tex')+'/env'
-ORDER='sardine mackerel bass snapper wrasse flounder puffer eel cod tuna swordfish moonfish lantern squid marmalade boot'.split()
+ORDER=('sardine mackerel bream bass garfish gurnard flounder lumpfish crab salmon snapper wrasse parrotfish boxfish puffer johndory'
+    ' eel octopus squid moonfish cod sturgeon mahi tuna swordfish lantern sailfish sunfish hammerhead marmalade coelacanth boot').split()
 def coat(s,bands,pat=None,scale=None,mask=None,wob=.05,cheek=None,brow=None,lat=None,edge=.30,rim=.30,var=.10,light=.16,k=2):
     """the skin of a finned fish: colour layers, scales, pattern, gill cover, cheeks"""
     def f(D):
@@ -13,7 +14,7 @@ def coat(s,bands,pat=None,scale=None,mask=None,wob=.05,cheek=None,brow=None,lat=
         if lat: z=lat[0](D.y); c=mix(c,lat[1],lat[2]*body*line(D.b-z+.004*(vn(D.y*30,1.)-.5),lat[3]))
         if brow: c=mix(c,brow,.75*ss(s.yg*.75,s.yg*.1,D.c)*ss(.1,.7,D.a))
         if cheek: yy,zz,r,col,a=cheek; c=mix(c,col,a*ss(r,r*.25,np.hypot(D.y-yy,D.z-zz)))
-        side=ss(.86,.45,D.a)*ss(-.99,-.80,D.a); c=c*(1-edge*1.05*side*np.where(D.c>s.yg+1e-5,ss(.030,.002,D.c-s.yg),0))[:,None]; c=mix(c,shade(np.array(rgb(bands[-1][-1] if len(bands)>1 else bands[0])),.55),.45*side*ss(s.yg-.016,s.yg-.006,D.c)*(D.c<=s.yg+1e-5))
+        side=ss(.86,.45,D.a)*ss(-.99,-.80,D.a); c=c*(1-edge*1.05*side*np.where(D.c>s.yg+1e-5,ss(.030,.002,D.c-s.yg),0))[:,None]; c=mix(c,shade(np.array(rgb(bands[-1][-1] if len(bands)>1 else bands[0])),.55),.45*bool(edge)*side*ss(s.yg-.016,s.yg-.006,D.c)*(D.c<=s.yg+1e-5))
         return planes(strokes(c,D),D)
     s.paint.update(body=f,lid=lambda D:f(D)*1.07,gums=flat('#5a2a36',.6)); return f
 def fins(s,**k):
@@ -282,21 +283,332 @@ def boot():
     def sole(D): c=np.repeat(rgb('#3a2f34')[None],len(D.y),0); c=mix(c,'#d9b98a',.9*line(D.z-Z-.100,.012)*(np.mod((D.y+D.x)*24,1)<.6)); c=mix(c,'#5f7d4e',.7*ss(.55,.68,vn(D.y*11,D.x*11+D.z*9,2))); return planes(c,D,1.2)
     def weed(D): c=mix('#5f9a48','#2f7a5a',ss(0,1,D.a)); c=mix(c,'#a9cf62',.8*(1-ss(.10,.20,np.abs(D.b)))); return planes(c,D,1.3)
     fins(s,leather=leather,sole=sole,cuff=lambda D:planes(mix('#b98656','#8f5f3c',ss(.45,.65,vn(D.y*14,D.z*14+D.x*9,1))),D,1.2),inside=flat('#33232a'),lace=lambda D:planes(mix('#f0dcae','#c9a878',ss(.4,.6,np.mod(D.a*9,1))),D),eyelet=flat('#d9a94c'),star=lambda D:planes(mix(mix('#f2643a','#ffb45c',ss(.3,1,D.a)),'#fff0c8',.9*(1-ss(.10,.16,np.abs(np.mod(D.a*5,1)-.5)))*(D.b<.5)),D,1.2),barn=lambda D:planes(mix(mix('#c9b9a4','#fff5e2',ss(0,1,D.a)),'#4a3a44',ss(1.05,1.3,D.a)),D,1.2),weed=weed); return s
-MAKE=dict(sardine=sardine,mackerel=mackerel,bass=bass,snapper=snapper,wrasse=wrasse,flounder=flounder,puffer=puffer,eel=eel,cod=cod,tuna=tuna,swordfish=swordfish,moonfish=moonfish,lantern=lantern,squid=squid,marmalade=marmalade,boot=boot)
-HOLD=dict(swordfish=dict(mouth=[.285,-.012]),squid=dict(mouth=[.07,0],keel=[-.05]*7+[-.066]+[-.080,-.094,-.096,-.095,-.093,-.090,-.082,-.073,-.060,-.048,-.036,-.02,-.004],root=[.86,0,.046]),boot=dict(mouth=[.40,.39],keel=[-.47]*11+[-.52]*10,root=[.70,-.2,.1]))
+# ================================================================ the second shoal: pier and shallows
+def wing(s,at,ex,ey,root,tip,part,cup=.0,flap=1.,mirror=True,**k):
+    """fin spread out from a point: ex reaches outwards, ey runs along the root"""
+    at,ex=np.asarray(at,float),unit(ex); ey=unit(np.asarray(ey,float)-ex*np.dot(ey,ex)); nn=np.cross(ex,ey); R=max(abs(np.asarray(tip,float)[:,0]))
+    s.fin(root,tip,part,place=lambda q,h:at+ex*q[0]+ey*q[1]+nn*(h-cup*q[0]**2/R),mirror=mirror,rig=(lambda a:(flap*a[0]*R,0,0)) if mirror else None,**k)
+def nose(s,h=.004):
+    """close the very front of a body without a mouth of its own"""
+    y=s.y0; t,b,w=float(s.top(y)),float(s.bot(y)),float(s.wid(y)); m=float(s.mid(y)); P=[]
+    for k in range(8): sn=math.sin(ANG[k]); P.append((w*max(0,sn)**(s.e[0] if k<=MID else s.e[1]),y,m+((t-m) if k<=MID else (m-b))*math.cos(ANG[k])))
+    s.patch(P+[(0,y-h,m)],[(i,i+1,8) for i in range(7)],[(.3*p[0],p[2]) for p in P]+[(0,m)],[(1-k/3.5,0,y) for k in range(8)]+[(0,0,y)],'body',lambda c:np.array([0,-1,0]),chart='nose',sm=.3)
+def skinfin(root,tip,rim=None,rimw=.05,mark=None):
+    """fleshy fin without rays (sharks, old bones)"""
+    def f(D):
+        u=D.a+.10*(vn(D.c*1.1,D.a*3,7)-.5); c=mix(root,tip,ss(.05,.95,u))*(1+.08*(vn(D.c*2.2,D.a*5,3)-.5))[:,None]
+        if mark: c=mark(c,D)
+        if rim: c=mix(c,rim,ss(1-rimw-.02,1-rimw+.02,D.a+.03*(vn(D.c*2,1,9)-.5)))
+        return planes(c,D,.8)
+    return f
+def bream():
+    """silver tailcoat, golden eyebrow"""
+    s=Fish('bream'); s.body([(0,.018,-.040,-.020,.026),(.028,.056,-.068,-.036,.046),(.064,.110,-.092,-.030,.062),(.13,.182,-.134,-.026,.078),(.23,.226,-.170,-.006,.088),(.35,.222,-.178,.004,.084),(.49,.170,-.146,.010,.064),(.62,.100,-.088,.008,.038),(.715,.052,-.046,.004,.019),(.785,.050,-.044,.004,.009)],
+        [0,.013,.036,.064,.105,.155,.215,.27,.34,.42,.51,.60,.675,.73,.785],(.064,.010,1.0),(.215,.042,.014),lip=.0115)
+    s.eye(.132,.060,.041,lid=.24,tilt=.20,low=.14); s.tail([(1.0,.168),(.955,.092),(.905,0),(.950,-.088),(.990,-.160)],13,thick=.008,dip=.05,seg=2)
+    s.crest(.215,.655,[(0,.030,.004),(.12,.082,.016),(.28,.092,.026),(.55,.066,.030),(.72,.062,.036),(.88,.056,.045),(1,.022,.045)],17,dip=.24,thick=.009); s.crest(.49,.645,[(0,.050,.01),(.2,.068,.025),(.7,.050,.04),(1,.018,.04)],8,low=True,chart='anal',dip=.18)
+    s.pair(.240,-.058,[(.120,.040),(.215,.026),(.165,-.008),(.085,-.026),(.035,-.030)],8,.040,.55,.12,thick=.005); s.pair(.285,-.160,[(.085,.020),(.110,-.002),(.070,-.028),(.03,-.022)],6,.026,.45,.8,chart='pel',thick=.005,seg=2,flap=.5)
+    def pat(c,D):
+        for i in range(-4,9): c=mix(c,'#6f8796',.42*line(D.b-(i*.024+.012)-.002*np.sin(D.y*30+i),.0042,.0012)*ss(.25,.30,D.y)*ss(.74,.62,D.y))
+        u=.034*ss(.070,.118,D.z); g=D.y-.088-.66*(D.z-.125); m=ss(.074,.080,D.z)*ss(.198,.186,D.y); c=mix(c,'#4e5d76',.55*ss(u+.012,u+.006,np.abs(g-.002))*m); c=mix(c,'#ffc62e',.98*ss(u+.0015,u-.0015,np.abs(g))*m)
+        q=np.hypot((D.y-.236)*1.0,(D.z-.066)*.62); c=mix(c,'#f0883c',.75*ss(.034,.027,np.hypot(D.y-.204,(D.z-.016)*.62))); return mix(c,'#232c42',.94*ss(.031,.026,q))
+    coat(s,['#fffcf4',(-.55,.12,'#f2f7f6'),(-.15,.14,'#dcebf0'),(.25,.12,'#b0cbd9'),(.60,.12,'#7b9cb6'),(.88,.10,'#4d6c92')],pat,.040,cheek=(.165,-.045,.055,'#ffd98a',.75),rim=.24,light=.35,edge=.26)
+    f=finpaint('#7d93a4','#c3cfd2',rim='#5a6b80',rimw=.07); fins(s,fin=f,tail=finpaint('#71879b','#a7b7c0',rim='#2f3a52',rimw=.12),pec=finpaint('#a9b7bd','#e6e6da'),lips=flat('#e8dcc8'),eye=iris('#f2c64e',rim='#2a3044',pupil=.55)); return s
+def salmon():
+    """homeward bound: hooked jaw, rosy flanks, freckles"""
+    s=Fish('salmon'); s.body([(0,.012,-.026,-.008,.018),(.03,.034,-.052,-.020,.036),(.08,.060,-.074,-.024,.052),(.125,.078,-.088,-.028,.062),(.20,.100,-.108,-.010,.076),(.33,.122,-.128,0,.084),(.47,.116,-.118,.002,.074),(.62,.082,-.082,.004,.050),(.74,.050,-.050,.004,.028),(.835,.046,-.044,.002,.010)],
+        [0,.013,.040,.082,.125,.165,.205,.25,.31,.39,.48,.58,.68,.76,.835],(.125,.013,1.05),(.205,.034,.010),lip=.0080)
+    s.eye(.108,.022,.026,lid=.40,tilt=-.16,low=.10); s.cone((.0,-.012,-.030),(0,-.30,1),.014,.036,5,'kype',mirror=False,sm=.4,rig=(0,1,0)); s.cone((.0,.004,-.012),(0,-.55,-1),.012,.018,5,'kype',mirror=False,sm=.4)
+    s.tail([(1.0,.132),(.978,.070),(.958,0),(.978,-.070),(1.0,-.132)],13,thick=.009,dip=.04,seg=2)
+    s.crest(.40,.535,[(0,.086,.02),(.2,.098,.034),(.65,.058,.045),(1,.018,.045)],9,dip=.12); s.fin([(.690,.052),(.705,.050),(.720,.046)],[(.722,.082),(.742,.084),(.744,.072)],'adi','adi',thick=.007,seg=2,dip=0,fold=.8); s.crest(.60,.705,[(0,.070,.02),(.25,.078,.032),(1,.016,.045)],8,low=True,chart='anal',dip=.10)
+    s.pair(.228,-.062,[(.085,.030),(.125,.012),(.095,-.022),(.045,-.030)],7,.036,.55,.35,thick=.006,seg=2); s.pair(.470,-.104,[(.065,.016),(.082,-.004),(.05,-.022)],5,.022,.45,.8,chart='pel',thick=.005,seg=2,flap=.4)
+    def pat(c,D):
+        c=mix(c,'#d9576a',.62*ss(.30,.0,np.abs(D.a+.02+.05*np.sin(D.y*14)))*ss(.16,.34,D.y)*ss(.86,.70,D.y)); b=blobs(D,.034,(.13,.26),3,p=.62); c=mix(c,'#24313f',.90*ss(-.001,.001,b)*ss(.16,.34,D.a)*ss(.05,.09,D.y)); b=blobs(D,.040,(.10,.18),11,p=.4); return mix(c,'#b03a50',.75*ss(-.001,.001,b)*ss(.35,.20,np.abs(D.a))*ss(.23,.3,D.y))
+    coat(s,['#fff8ea',(-.50,.12,'#f2ebe0'),(-.12,.14,'#cfd9da'),(.22,.10,'#8fabb0'),(.52,.10,'#56808c'),(.82,.10,'#38606f')],pat,.026,cheek=(.165,-.030,.05,'#f2b08e',.6),rim=.20,light=.30,wob=.04)
+    f=finpaint('#5b7c88','#a9babb',rim='#3d5966',rimw=.07); fins(s,fin=f,adi=skinfin('#56808c','#8fabb0'),kype=flat('#d9c2a6'),tail=finpaint('#4d6f7e','#7f9aa3',rim='#33505f',rimw=.08),pec=finpaint('#7f979c','#d6d0c2'),lips=flat('#b9a793'),eye=iris('#eac46a',pupil=.55)); return s
+def garfish():
+    """all beak, green to the bone"""
+    s=Fish('garfish'); s.body([(.215,.016,-.018,-.003,.015),(.24,.026,-.029,-.006,.023),(.275,.038,-.040,-.006,.032),(.33,.046,-.048,-.002,.038),(.45,.050,-.053,0,.041),(.60,.047,-.050,0,.036),(.72,.038,-.041,0,.026),(.82,.022,-.024,0,.014),(.89,.020,-.020,0,.006)],
+        [.215,.222,.234,.250,.268,.290,.315,.345,.40,.47,.55,.63,.71,.78,.84,.89],(.250,.006,1.02),(.315,.020,.006),lip=.0045)
+    s.eye(.268,.014,.021,lid=.22,tilt=.05,low=.10)
+    for up in (1,0):
+        pts=[(0,.236,.003 if up else -.012),(0,.180,.006 if up else -.013),(0,.100,.011 if up else -.010),(0,.018 if up else .0,.016 if up else -.004)]; s.tube(bend(pts,7),np.linspace(.0165 if up else .0145,.0028,7),7,'beak',sm=.3,rig=[(0,0 if up else .55+.45*k/6,0) for k in range(7)],chart='beak%d'%up,flat=.86)
+        for i in range(6): y=.045+i*.030; z=float(np.interp(y,[.0,.1,.18,.236],[.016,.011,.006,.003] if up else [-.004,-.010,-.013,-.012])); r=float(np.interp(y,[.0,.236],[.0028,.0165 if up else .0145])); s.cone((r*.55,y,z+(-r*.6 if up else r*.6)),(.10,.15,-1 if up else 1),.0030,.0075,3,'tooth',rig=(0,0 if up else .9,0))
+    s.tail([(1.0,.098),(.965,.050),(.938,0),(.960,-.058),(.992,-.118)],12,thick=.006,dip=.03,seg=2)
+    s.crest(.655,.835,[(0,.062,.02),(.12,.082,.036),(.35,.040,.036),(1,.012,.03)],13,dip=.12,thick=.005,seg=2); s.crest(.640,.835,[(0,.064,.02),(.12,.086,.036),(.35,.042,.036),(1,.012,.03)],13,low=True,chart='anal',dip=.12,thick=.005,seg=2)
+    s.pair(.345,-.004,[(.050,.024),(.082,.014),(.062,-.008),(.026,-.018)],6,.026,.6,.2,thick=.004,seg=2); s.pair(.610,-.040,[(.036,.010),(.048,-.004),(.026,-.012)],4,.014,.45,.9,chart='pel',thick=.003,seg=1,flap=.4)
+    def pat(c,D): c=mix(c,'#c7fbe0',.70*line(D.b-.012,.0075,.002)*ss(.32,.36,D.y)*ss(.88,.8,D.y)); return mix(c,'#0f6b66',.45*ss(.60,.66,vn(D.y*30,D.b*40,3))*ss(.35,.5,D.a))
+    coat(s,['#fffaf0',(-.45,.12,'#eef3ee'),(-.02,.10,'#c4e6de'),(.24,.07,'#4fc4a4'),(.50,.08,'#1f9a86'),(.84,.10,'#137370')],pat,.016,lambda D:ss(.4,.1,D.a),cheek=(.292,-.018,.03,'#ffd9a8',.6),rim=.14,light=.28,wob=.03)
+    f=finpaint('#2f9d8c','#a5dcc4',rim='#156a68',rimw=.08); fins(s,fin=f,tail=finpaint('#1f8a80','#6cc2ac',rim='#125a5c',rimw=.10),pec=finpaint('#5cb8a2','#d3efdc'),lips=flat('#9fcfbd'),tooth=flat('#fffbea'),beak=lambda D:planes(mix(mix('#4fb8a0','#187a74',ss(.0,.9,D.a)),'#eef3e2',.75*ss(.0,-.01,D.z-(.004+.03*(.2-D.y)*.3))*ss(.95,.6,D.a)),D),eye=iris('#f0e08a',rim='#0f4c4c',pupil=.54)); return s
+def gurnard():
+    """walks on its fingers, flies with its fins, grumbles all day"""
+    s=Fish('gurnard'); s.body([(0,.012,-.044,-.026,.030),(.025,.040,-.064,-.040,.052),(.07,.084,-.082,-.048,.070),(.105,.112,-.090,-.050,.080),(.17,.142,-.102,-.020,.092),(.26,.142,-.108,-.004,.090),(.38,.112,-.094,0,.070),(.52,.076,-.070,.002,.048),(.66,.048,-.046,.002,.029),(.77,.032,-.030,.002,.015),(.835,.032,-.030,.002,.007)],
+        [0,.012,.036,.070,.105,.150,.200,.245,.30,.37,.46,.56,.66,.75,.835],(.105,.012,1.0),(.245,.034,.014),lip=.0085,e=(.62,.80))
+    s.eye(.130,.092,.034,lid=.50,tilt=-.28,low=.10,out=.2); s.tail([(.985,.092),(.968,.045),(.958,0),(.968,-.045),(.985,-.092)],11,thick=.008,dip=.08,seg=2)
+    s.crest(.265,.395,[(0,.080,.010),(.15,.128,.030),(.45,.104,.046),(1,.016,.045)],8,dip=.36,thick=.009); s.crest(.425,.755,[(0,.062,.02),(.12,.074,.03),(.8,.046,.034),(1,.020,.035)],15,chart='dor2',dip=.16,thick=.007,seg=2); s.crest(.430,.755,[(0,.044,.015),(.12,.058,.025),(.8,.040,.034),(1,.018,.035)],15,low=True,chart='anal',dip=.16,thick=.007,seg=2)
+    # the famous wings, held half open
+    n=13; a=np.radians(np.linspace(62,-58,n)); R=.30*(1-.16*np.abs(np.linspace(-1,1,n))**2.2); root=[(0,q) for q in np.linspace(-.040,.040,n)]; tip=[(r*math.cos(t),-r*math.sin(t)*.92) for r,t in zip(R,a)]; wing(s,(s.side(.262,-.012)-.010,.262,-.012),(.60,.74,.06),(-.55,.30,.78),root,tip,'wing',cup=.22,flap=.55,thick=.008,seg=4,dip=.05)
+    s.pair(.230,-.092,[(.085,.018),(.115,-.006),(.070,-.028)],5,.024,.75,.55,chart='pel',thick=.006,seg=2,flap=.4)
+    for i,(dy,dx) in enumerate(((-.060,.050),(-.028,.070),(.010,.080))): p=(s.side(.215+.014*i,-.080)-.008,.215+.014*i,-.080); s.tube(bend([p,(p[0]+dx*.55,p[1]+dy*.5,-.112),(p[0]+dx*.8,p[1]+dy*.9,-.150),(p[0]+dx,p[1]+dy*1.25,-.185)],7),np.linspace(.0085,.0034,7),5,'finger',mirror=True,rig=[(0,0,.006*k) for k in range(7)],chart='finger')
+    for p,d,r,h in (((.030,.004,.004),(.25,-1,.10),.013,.030),((.056,.165,.128),(.35,.8,.55),.014,.034),((.090,.236,.030),(.55,1,.25),.015,.046),((.086,.240,-.012),(.55,1,-.05),.013,.032)): s.cone(p,d,r,h,4,'spike',turn=.78)
+    for i in range(12): y=.44+i*.027; s.cone((s.side(y,.004)-.002,y,.004),(1,.75,.1),.0095,.012,4,'spike',turn=.78)
+    def pat(c,D):
+        n=vn(D.y*13,D.b*16,3); c=mix(c,'#a92c30',.60*ss(.58,.66,n)*ss(.05,.3,D.a)); c=mix(c,'#ffc59a',.55*ss(.36,.28,n)*ss(-.1,.2,D.a)); r=np.abs(np.mod((D.y+.6*D.z)*34,1)-.5); return mix(c,'#fff0d6',.28*(1-ss(.05,.12,r))*ss(.225,.20,D.y)*ss(.05,.10,D.y)*ss(.0,.3,D.a))
+    coat(s,['#fff3e2',(-.45,.10,'#ffdcc0'),(-.12,.10,'#f7a07a'),(.18,.10,'#e96a48'),(.55,.12,'#d24a38'),(.86,.10,'#b03632')],pat,cheek=(.175,-.040,.06,'#ff9a78',.7),edge=.24)
+    def eyes(c,D):
+        d=np.hypot((D.c-np.floor(D.c)-.5)*.55,(D.a*4.2-np.floor(D.a*4.2)-.5)); return mix(c,'#9fe6f0',.95*(1-ss(.17,.23,d))*ss(.30,.36,D.a)*ss(.86,.80,D.a))
+    f=finpaint('#d24a38','#ffac80',rim='#ffe0bd',rimw=.06); fins(s,fin=f,tail=finpaint('#c43f36','#f58a62',rim='#8d2a34',rimw=.10),pel=f,pec=f,wing=finpaint('#d8583c','#1f4f9c',mid='#7a4a7c',rim='#48aee0',rimw=.075,mark=eyes,ray='#c04438'),finger=lambda D:planes(mix('#e8704e','#ffd6ae',ss(.1,.9,D.a)),D),spike=lambda D:planes(mix('#e07a56','#fff1da',ss(0,.7,D.a)),D),lips=flat('#ffb692'),eye=iris('#7fd6d0',rim='#6a1f2a',pupil=.50)); return s
+def lumpfish():
+    """a knobbly little buoy that swallowed another buoy"""
+    s=Fish('lumpfish'); s.body([(0,.036,-.046,-.004,.046),(.028,.088,-.096,-.012,.088),(.08,.158,-.154,-.012,.132),(.17,.226,-.196,-.006,.166),(.29,.282,-.214,0,.176),(.42,.276,-.206,0,.158),(.55,.212,-.168,.002,.120),(.67,.128,-.108,.004,.070),(.765,.074,-.064,.004,.032),(.82,.068,-.058,.004,.014)],
+        [0,.012,.030,.066,.115,.17,.235,.30,.37,.44,.51,.58,.65,.71,.765,.82],(.066,.022,1.0),(.235,.0,.0),e=(.90,.92),lip=.0150)
+    s.eye(.130,.072,.058,lid=.34,tilt=.20,low=.22,bulge=.72,out=.25); s.tail([(.955,.105),(.988,.055),(1.0,0),(.988,-.050),(.955,-.098)],9,thick=.012,dip=.16,seg=2)
+    s.crest(.565,.715,[(0,.070,.03),(.35,.100,.055),(1,.044,.070)],8,dip=.16,thick=.011,chart='dor2'); s.crest(.575,.715,[(0,.056,.03),(.35,.086,.055),(1,.036,.070)],8,low=True,chart='anal',dip=.16,thick=.011); s.pair(.285,-.040,[(.055,.085),(.120,.082),(.150,.015),(.125,-.050),(.050,-.075)],10,.100,1.0,.05,cup=.5,thick=.010)
+    s.ball((0,.240,-.196),.082,12,'disc',sq=(1,1.08,.34),sm=.4); s.ball((0,.240,-.212),.052,12,'cup',sq=(1,1.08,.30),sm=.3)
+    def at(y,k):
+        a=(1-k)*math.pi/2; t,b,w=float(s.top(y)),float(s.bot(y)),float(s.wid(y)); return np.array([w*max(0,math.sin(a))**.9,y,(t if k>0 else -b)*math.cos(a)])
+    for k,y0,y1,n,r in ((1,.20,.545,7,.030),(.56,.225,.70,8,.026),(.04,.28,.74,8,.024),(-.52,.26,.70,8,.025)):
+        for i in range(n):
+            y=y0+(y1-y0)*i/(n-1); q=1-.45*abs(2*i/(n-1)-1)**2; p=at(y,k); d=s.normal(y,p[2]*.985) if k<1 else np.array([0,-.35+.7*(y-.2)/.35,1]); s.cone(p-unit(d)*.006,unit(d)+np.array([0,.28,0]),r*q,r*q*1.25,5,'knob',mirror=k<1,sm=.35,turn=.3*i)
+    r=random.Random(5)
+    for y,k in ((.205,.30),(.33,.30),(.42,.28),(.52,.30),(.60,.28),(.33,-.24),(.43,-.24),(.53,-.22),(.62,-.24),(.24,.80),(.34,.79),(.44,.80),(.54,.80)): p=at(y,k); d=s.normal(y,p[2]*.985); s.cone(p-d*.004,d,.013,.012,5,'knob',sm=.35,turn=y*30)
+    def pat(c,D): b=blobs(D,.080,(.16,.36),4,p=.8); c=mix(c,'#2f7f8e',.55*ss(-.004,.004,b)*ss(-.15,.15,D.a)); b=blobs(D,.030,(.10,.20),9,p=.55); return mix(c,'#c9f0dc',.60*ss(-.0015,.0015,b)*ss(-.3,.0,D.a))
+    coat(s,['#ffd9cf',(-.55,.14,'#ffbfae'),(-.22,.14,'#a9d8c4'),(.12,.16,'#63b8b0'),(.55,.14,'#3f97a0'),(.86,.10,'#2f7f90')],pat,cheek=(.165,-.035,.07,'#ff9f98',.75),edge=0)
+    f=finpaint('#46a0a4','#b4e4cc',rim='#e4f7e0',rimw=.06); fins(s,fin=f,tail=f,pec=finpaint('#59b0ac','#ffd0c0',rim='#fff0e0'),lips=flat('#ffb4a6'),disc=flat('#ff9f94'),cup=flat('#d9706e'),knob=lambda D:planes(mix('#4ea6a8','#f4ffe8',ss(.05,.8,D.a)),D),eye=iris('#ffc85a',rim='#1f4f5c',pupil=.52)); return s
+def crab():
+    """walks sideways, thinks sideways. Its face looks at the angler, so it is built facing front and turned at the end"""
+    s=Fish('crab'); rim=np.array([(0,-.168),(.050,-.178),(.105,-.170),(.160,-.148),(.212,-.112),(.258,-.066),(.288,-.010),(.284,.046),(.248,.100),(.190,.142),(.110,.166),(0,.172)]); n=len(rim); C=np.array([0,-.005])
+    def ring(k,z,wob=0): return [np.r_[C+(p-C)*(k+(wob if 0<i<9 and i%2 else 0)),z] for i,p in enumerate(rim)]
+    top=[ring(.0,.128),ring(.34,.122),ring(.66,.098),ring(.90,.052),ring(1.0,.016,-.030),ring(1.02,-.004,-.030)]; bot=[ring(1.02,-.004,-.030),ring(.92,-.026),ring(.62,-.052),ring(0,-.056)]
+    for R,sg,ch in ((top,1,'shell'),(bot,-1,'under')):
+        P=np.array([p for r in R for p in r]); s.patch(P,[(j*n+i,j*n+i+1,(j+1)*n+i+1,(j+1)*n+i) for j in range(len(R)-1) for i in range(n-1)],P[:,:2],[(j/(len(R)-1),i/(n-1),0) for j in range(len(R)) for i in range(n)],ch,lambda c,sg=sg:np.array([c[0]*.9,c[1]*.9,sg*.25]),g='shell',sm=.22)
+    for i,(y0,ya,yb,yc,L) in enumerate(((-.060,-.110,-.120,-.135,.93),(.000,-.010,-.005,-.010,1.),(.055,.085,.105,.125,.97),(.105,.170,.215,.250,.82))):
+        pts=[(.20,y0,-.018),(.20+.170*L,ya,.050),(.20+.265*L,yb,-.018),(.20+.300*L,yc,-.120)]; J=[pts[0],[.5*(a+b) for a,b in zip(pts[0],pts[1])],pts[1],[.12*a+.88*b for a,b in zip(pts[2],pts[1])],[.5*(a+b) for a,b in zip(pts[1],pts[2])],pts[2],[.5*(a+b) for a,b in zip(pts[2],pts[3])],pts[3]]
+        s.tube(J,[.026,.031,.026,.020,.025,.018,.015,.002],6,'leg',mirror=True,rig=[(0,0,.0025*k) for k in range(8)],chart='leg',sm=.15)
+    def claw(P,size,up,sg,snap):
+        """arm to the wrist P[2], palm along P[3]-P[2]"""
+        P=[np.array(p,float)*[sg,1,1] for p in P]; s.tube([P[0],(P[0]+P[1])/2,P[1],P[1]*.8+P[2]*.2,P[2]],[.026,.034,.028,.030,.024],6,'leg',chart='arm',sm=.15); d=unit(P[3]-P[2]); u=unit(np.array(up,float)*[sg,1,1]-d*np.dot(np.array(up,float)*[sg,1,1],d)); w=np.cross(d,u); k=size
+        def loft(R,part,rig=None):
+            m=8; ang=np.arange(m+1)*2*math.pi/m; Q=[]; T=[]; A=[]
+            for j,(l,h,a,b) in enumerate(R):
+                for i,t in enumerate(ang): Q.append(P[2]+d*l*k+u*(h+b*math.sin(t))*k+w*a*math.cos(t)*k); T.append((l*k,.22*k*i/m)); A.append((l,math.sin(t),b))
+            cs=[P[2]+d*l*k+u*h*k for l,h,a,b in R]
+            def out(c): q=min(range(len(cs)-1),key=lambda j:np.linalg.norm((cs[j]+cs[j+1])/2-c)); e=unit(cs[q+1]-cs[q]); v=c-cs[q]; return v-e*np.dot(v,e)
+            s.patch(Q,[(j*(m+1)+i,j*(m+1)+i+1,(j+1)*(m+1)+i+1,(j+1)*(m+1)+i) for j in range(len(R)-1) for i in range(m)],T,A,part,out,chart=part,g=part+str(len(s.F)),sm=.16,mirror=False,rig=None if rig is None else np.repeat(np.array([rig(l) for l,*_ in R]),m+1,0))
+        loft([(-.02,0,.016,.016),(.03,.004,.040,.050),(.11,.010,.054,.078),(.19,.012,.048,.080),(.235,.012,.034,.066)],'palm'); loft([(.205,.044,.026,.034),(.27,.058,.022,.030),(.33,.050,.015,.021),(.375,.022,.004,.005)],'pinch'); loft([(.205,-.036,.024,.030),(.265,-.050,.020,.026),(.32,-.040,.013,.018),(.355,-.012,.004,.005)],'pinch',lambda l:(0,snap*ss(.20,.34,l),0))
+    claw([(.17,-.115,-.010),(.285,-.215,.000),(.255,-.290,.030),(.02,-.330,.045)],.70,(0,-.05,1),-1,.40); claw([(.18,-.105,-.010),(.300,-.190,.050),(.345,-.215,.125),(.395,-.235,.300)],.78,(-1,-.1,.1),1,0)
+    x=.050; s.tube([(x,-.150,.010),(x*1.08,-.176,.045),(x*1.12,-.186,.072)],[.018,.014,.016],6,'leg',mirror=True,chart='stalk'); s.eye(0,0,.030,lid=.20,tilt=-.10,low=.12,bulge=.9,at=((x*1.12,-.186,.098),(.12,-1,.06),True,(-1,0,0)),sink=0,n=10,socket=0); s.ball((x*1.12,-.172,.098),.031,8,'leg',mirror=True,sq=(1,.80,1),rows=5)
+    for x,z in ((.020,-.022),(.052,-.018)): s.tube([(x,-.150,.000),(x*.9,-.176,z+.002),(x*.6,-.172,z-.022)],[.013,.014,.007],5,'under',mirror=True,chart='mouthpart')
+    s.tube([(.026,-.168,.018),(.046,-.225,.040),(.080,-.262,.036)],[.004,.003,.0015],4,'leg',mirror=True,chart='feeler',rig=[(0,0,.0),(0,0,.01),(0,0,.03)])
+    V=np.asarray(s.V); k=1/(V[:,0].max()-V[:,0].min()); xm=V[:,0].max(); s.V=[(y*k,(xm-x)*k,z*k) for x,y,z in V]; s.kk=k; s.xm=xm
+    for f in s.F: x,y,z=f['n']; f['n']=np.array([y,-x,z])
+    def shell(D):
+        r=D.a; c=mix('#e2793f','#c9532f',ss(.10,.75,r+.10*(vn(D.x*9,D.y*9,3)-.5))); c=mix(c,'#f6b070',.85*ss(.80,.90,r)); n=vn(D.x*16,D.y*16,5)*.6+vn(D.x*40,D.y*40,2)*.4; c=mix(c,'#a63c26',.45*ss(.56,.66,n)*ss(.88,.7,r)); c=mix(c,'#ffd09a',.55*ss(.38,.28,n)*ss(.85,.7,r)); lx=(xm-D.y/k); gy=D.x/k
+        for sg in (1,-1): c=mix(c,'#9a3524',.55*line(np.hypot(lx-sg*.150,gy-.02)-.105,.009,.003)*ss(.0,.03,sg*lx)*ss(-.13,-.10,gy)*(r<.9)*ss(.19,.14,sg*lx))
+        return planes(c,D,1.2)
+    legp=lambda D:planes(mix(mix('#b8482c','#e8874e',ss(.0,.55,D.a)),'#54282a',ss(.80,.95,D.a)),D,1.1)
+    def palm(D): n=vn(D.y*22,D.z*22+D.x*13,5); c=mix('#f0935a','#cf5a32',ss(-.5,.9,D.b)); return planes(mix(c,'#ffd09a',.55*ss(.38,.28,n)),D,1.2)
+    fins(s,shell=shell,under=flat('#f6d6ae'),leg=legp,palm=palm,pinch=lambda D:planes(mix('#d9683a','#2a2028',ss(.265,.295,D.a)),D,1.1),lid=flat('#d9683a'),eye=iris('#ffe08a',rim='#3a1a1c',pupil=.62)); return s
+def parrotfish():
+    """grinds coral, talks back"""
+    s=Fish('parrotfish'); s.body([(0,.034,-.050,-.010,.040),(.03,.082,-.090,-.018,.062),(.062,.118,-.114,-.014,.076),(.12,.164,-.142,-.012,.092),(.21,.190,-.164,-.006,.102),(.33,.194,-.172,.002,.100),(.47,.172,-.158,.006,.082),(.60,.130,-.124,.006,.056),(.71,.090,-.086,.004,.032),(.785,.088,-.084,.004,.012)],
+        [0,.014,.036,.062,.105,.155,.215,.27,.34,.43,.52,.61,.69,.74,.785],(.062,.016,1.0),(.215,.034,.013),lip=.0150)
+    s.eye(.140,.070,.036,lid=.30,tilt=.14,low=.20); s.tail([(1.0,.150),(.955,.095),(.930,0),(.955,-.092),(1.0,-.144)],13,thick=.010,dip=.07,seg=2)
+    s.crest(.215,.720,[(0,.040,.006),(.08,.070,.018),(.7,.072,.034),(.88,.080,.048),(1,.034,.048)],21,dip=.10,thick=.009); s.crest(.470,.715,[(0,.044,.01),(.14,.066,.022),(.8,.070,.044),(1,.030,.044)],11,low=True,chart='anal',dip=.10)
+    s.pair(.240,-.020,[(.085,.074),(.150,.058),(.150,.004),(.105,-.036),(.045,-.044)],8,.048,.85,.12,thick=.006); s.pair(.290,-.158,[(.080,.016),(.112,-.010),(.060,-.028)],5,.024,.4,.8,chart='pel',thick=.006,seg=2,flap=.5)
+    # the beak: plates of fused teeth, upper and lower, a seam in the middle
+    for up in (1,0):
+        z0=float(s.mid(0))-(0 if up else s.gap); q=.004 if up else -.004; w=.034; P=[];Q=[]; m=5
+        for j,(dy,dz,k) in enumerate(((-.010,.016 if up else -.015,1.),(-.030,.011 if up else -.010,.94),(-.037,-.002 if up else .002,.80))):
+            for i in range(m): x=w*k*math.sin(math.pi/2*i/(m-1)); P.append((x,dy+.026*(1-math.cos(math.pi/2*i/(m-1)))*(1 if j<2 else .9),z0+q+dz)); Q.append((x,j*.022))
+        s.patch(P,[(j*m+i,j*m+i+1,(j+1)*m+i+1,(j+1)*m+i) for j in range(2) for i in range(m-1)],Q,[(i/(m-1),j/2,0) for j in range(3) for i in range(m)],'beak',lambda c:np.array([c[0],-.03,0]),chart='beak%d'%up,sm=.35,rig=[(0,0 if up else 1,0)]*15); b=P[2*m:]; t=[(p[0]*.7,p[1]+.016,p[2]) for p in b]; s.patch(b+t,[(i,i+1,m+i+1,m+i) for i in range(m-1)],[(p[0],p[1]) for p in b+t],[(1,1,0)]*(2*m),'beak',lambda c,up=up:np.array([0,0,-1 if up else 1]),chart='bite%d'%up,sm=0,rig=[(0,0 if up else 1,0)]*(2*m))
+    P1='#ff7fa8'; Y='#ffd65a'
+    def pat(c,D):
+        t=D.y; hd=ss(.212,.18,t)
+        for a,b,w in ((-.030,-.15,.0135),(-.072,-.55,.0110)): z=a+b*(t-.10)+.006*np.sin(t*40+a*60); c=mix(c,P1,.95*line(D.z-z,w*(.7+.4*vn(t*15,a*40)),.0016)*hd*ss(.030,.050,t))
+        d=np.hypot(t-.140,(D.z-.070)); c=mix(c,P1,.92*ss(.0045,.0025,np.abs(d-.056-.004*np.sin(np.arctan2(D.z-.07,t-.14)*3)))*hd); c=mix(c,Y,.85*ss(.05,.0,np.abs(D.a-.02-.06*np.sin(t*10)))*ss(.26,.34,t)*ss(.62,.46,t)); return mix(c,P1,.55*ss(.70,.80,t)*ss(.35,.1,np.abs(D.a)))
+    coat(s,['#ffb9c4',(-.72,.10,'#8fe0cc'),(-.30,.14,'#3fc4bd'),(.20,.14,'#22a3b8'),(.62,.12,'#2080ae'),(.88,.10,'#23659c')],pat,.058,cheek=(.170,-.060,.05,'#a6ecc8',.6),rim=.34,light=.34,var=.12)
+    def band(c,D): return mix(c,P1,.92*ss(.10,.06,np.abs(D.a-.55)))
+    f=finpaint('#1f8fb0','#46d0c4',rim='#1f5fae',rimw=.10,mark=band); fins(s,fin=f,tail=finpaint('#2394b4','#54d6c4',rim=P1,rimw=.09,mark=lambda c,D:mix(c,Y,.85*ss(.09,.05,np.abs(D.a-.45)))),pec=finpaint('#ff9ab4','#ffe08a',rim='#2aa0bc',rimw=.08),lips=lambda D:planes(mix(mix('#fff3d8','#e2efd2',ss(.1,.4,D.a)),'#35b3b4',ss(.42,.62,D.a)),D),beak=lambda D:planes(mix(np.repeat(rgb('#fff3d8')[None],len(D.y),0),'#7fc9bf',.75*np.maximum(1-ss(.0,.05,D.a),.0)+.35*ss(.25,.0,D.b)),D),eye=iris('#ffb44a',rim='#174f7c',pupil=.52)); return s
+def boxfish():
+    """a gift box that swims. Nobody ordered it"""
+    s=Fish('boxfish'); s.body([(0,.022,-.036,-.008,.024),(.022,.046,-.064,-.012,.050),(.06,.104,-.118,-.010,.098),(.13,.182,-.176,-.004,.144),(.22,.212,-.196,0,.156),(.40,.216,-.198,0,.158),(.555,.206,-.190,0,.150),(.635,.148,-.134,0,.104),(.685,.080,-.072,0,.056),(.73,.052,-.048,0,.030),(.80,.056,-.050,0,.014)],
+        [0,.010,.024,.055,.095,.135,.20,.27,.35,.43,.51,.56,.63,.685,.735,.80],(.024,.018,1.0),(.27,0,0),e=(.36,.30),lip=.0130,sm=.12)
+    s.eye(.150,.074,.054,lid=.16,tilt=.10,low=.10,bulge=.70,out=.1); s.tail([(.960,.094),(.992,.050),(1.0,0),(.992,-.048),(.960,-.090)],9,thick=.010,dip=.10,seg=2)
+    s.crest(.565,.650,[(0,.100,.055),(.4,.120,.085),(1,.050,.085)],7,dip=.12,thick=.009,chart='dor2'); s.crest(.575,.650,[(0,.086,.055),(.4,.104,.085),(1,.040,.085)],7,low=True,chart='anal',dip=.12,thick=.009); s.pair(.290,-.050,[(.050,.066),(.100,.060),(.120,.008),(.098,-.040),(.040,-.054)],8,.070,1.1,.0,cup=.5,thick=.007)
+    s.cone((.122,.150,.158),(.35,-.55,1),.024,.050,4,'horn',turn=.78,sm=.1)
+    s.cone((.120,.560,-.150),(.35,.9,-.6),.024,.050,4,'horn',turn=.78,sm=.1)
+    def pat(c,D):
+        b=blobs(D,.098,(.17,.27),5,p=.95,jit=.45); m=ss(.205,.215,D.y)*ss(.585,.565,D.y)*(np.hypot(D.y-.150,D.z-.074)>.098); c=mix(c,'#fff6d2',.85*ss(-.012,-.006,b)*m); return mix(c,'#26304a',.96*ss(-.0015,.0015,b)*m)
+    def plates(c,D):
+        # the carton is made of six-sided plates
+        x,y=D.y/.088,D.b/.088; q=np.stack([x*2/3,(-x/3+y/math.sqrt(3))],0); a,b=q; cc=-a-b; ra,rb,rc=np.round(a),np.round(b),np.round(cc); da,db,dc=np.abs(ra-a),np.abs(rb-b),np.abs(rc-cc); k=(da>db)&(da>dc); ra=np.where(k,-rb-rc,ra); rb=np.where(~k&(db>dc),-ra-rc,rb); hx,hy=1.5*ra,math.sqrt(3)*(rb+ra/2); dx,dy=np.abs(x-hx),np.abs(y-hy); e=1-np.maximum(dy/(math.sqrt(3)/2),(dx*math.sqrt(3)/2+dy/2)/(math.sqrt(3)/2)); m=ss(.17,.24,D.y)*ss(.66,.60,D.y); c=c*(1+m*.10*(hsh(ra,rb,3)-.5))[:,None]; return mix(c,'#d98a1c',.42*m*ss(.10,.03,e))
+    coat(s,['#fff0b8',(-.62,.08,'#ffe08a'),(-.30,.12,'#ffd040'),(.45,.16,'#ffc02c'),(.86,.06,'#f2a420')],lambda c,D:pat(plates(c,D),D),cheek=(.135,-.050,.06,'#ff9a5c',.75),edge=0,wob=.03)
+    f=finpaint('#f0a828','#ffe79a',rim='#fff6d0'); fins(s,fin=f,tail=finpaint('#e2912a','#ffd566',rim='#3f8fb4',rimw=.12),pec=f,lips=flat('#ff9f74'),horn=lambda D:planes(mix('#f2b23a','#fff4d6',ss(.1,.8,D.a)),D),eye=iris('#5fc4da',rim='#23304c',pupil=.52)); return s
+def johndory():
+    """grey eminence with a thumbprint"""
+    s=Fish('johndory'); s.body([(0,.024,-.062,-.034,.022),(.03,.072,-.104,-.054,.034),(.068,.124,-.146,-.066,.044),(.115,.190,-.190,-.060,.054),(.20,.262,-.248,-.030,.064),(.32,.298,-.286,-.004,.066),(.45,.276,-.270,.0,.056),(.58,.200,-.204,.002,.040),(.70,.094,-.100,.002,.022),(.765,.050,-.052,.002,.013),(.815,.048,-.050,.002,.006)],
+        [0,.013,.036,.068,.110,.160,.225,.28,.34,.41,.48,.56,.64,.71,.765,.815],(.068,.020,.80),(.225,.034,.012),lip=.0110)
+    s.eye(.148,.082,.040,lid=.46,tilt=-.22,low=.10); s.tail([(.985,.088),(1.0,.045),(1.0,0),(1.0,-.045),(.985,-.084)],10,thick=.008,dip=.08,seg=2)
+    s.crest(.245,.480,[(0,.150,.040),(.18,.225,.110),(.42,.235,.165),(.7,.180,.170),(1,.080,.100)],10,dip=.62,thick=.010,seg=4,bow=(-.022,.006),rig=lambda a:(0,0,.010*a[0]**2)); s.crest(.500,.715,[(0,.060,.02),(.2,.082,.035),(.75,.074,.044),(1,.030,.04)],12,chart='dor2',dip=.14,thick=.007,seg=2); s.crest(.455,.520,[(0,.040,.02),(1,.060,.055)],4,low=True,chart='an1',dip=.4,thick=.009,seg=2); s.crest(.535,.715,[(0,.060,.02),(.2,.080,.035),(.75,.072,.044),(1,.030,.04)],11,low=True,chart='anal',dip=.14,thick=.007,seg=2)
+    s.pair(.256,-.050,[(.055,.042),(.088,.030),(.092,.0),(.068,-.026),(.035,-.032)],7,.040,.8,.1,thick=.005,seg=2); s.pair(.250,-.240,[(.110,-.020),(.165,-.052),(.085,-.052)],6,.030,.12,.62,chart='pel',thick=.007,seg=3,flap=.4,dip=.30)
+    for i in range(9):
+        y=.27+i*.046; s.cone((.006,y,float(s.bot(y))+.006),(.30,.75,-.75),.0165,.026,4,'spike',turn=.4)
+        if .30<y<.70: s.cone((.005,y+.01,float(s.top(y+.01))-.006),(.42,.75,.55),.0140,.020,4,'spike',turn=.4)
+    def pat(c,D):
+        w=D.b*13+.55*np.sin(D.y*13+1)+.30*np.sin(D.y*31+D.b*9); r=np.abs(np.mod(w,1)-.5); c=mix(c,'#7d6a34',.42*(1-ss(.10,.22,r))*ss(.05,.12,D.y)*ss(.80,.7,D.y)*ss(-1,-.7,D.a)); c=mix(c,'#f2dc92',.34*ss(.34,.44,r)*ss(.1,.2,D.y)); d=np.hypot(D.y-.425,D.z-.050)+.0012*np.sin(np.arctan2(D.z-.050,D.y-.425)*5); c=mix(c,'#fbe9ae',.95*ss(.082,.076,d)); return mix(c,'#26283a',.97*ss(.062,.057,d))
+    coat(s,['#f6eed6',(-.55,.14,'#e6d9a8'),(-.10,.18,'#c9b468'),(.35,.16,'#ab9850'),(.80,.14,'#80783f')],pat,cheek=(.165,-.070,.065,'#efc98a',.6),lat=(lambda y:.120*np.sin(np.clip((y-.22)/.6,0,1)*math.pi)**.8+.01,'#6d5f30',.55,.006),wob=.06)
+    f=finpaint('#8f8246','#d8c98c',rim='#f4ecc4'); fins(s,fin=finpaint('#857a44','#d9cb92',rim='#fff6d8',rimw=.05),tail=finpaint('#8f8246','#cfc088',rim='#6b6336',rimw=.09),pec=f,pel=finpaint('#4f4c34','#b6a768',rim='#efe3b0'),spike=lambda D:planes(mix('#b9a860','#fff8e0',ss(0,.7,D.a)),D),lips=flat('#d9bf86'),eye=iris('#e6b84a',rim='#3a3622',pupil=.52)); return s
+def octopus():
+    """eight arms, nine opinions. Arms first, like the squid"""
+    s=Fish('octopus'); s.body([(.405,.128,-.120,0,.126),(.44,.104,-.098,0,.106),(.485,.088,-.084,0,.092),(.54,.092,-.086,0,.100),(.60,.090,-.084,0,.096),(.66,.106,-.100,.0,.106),(.74,.142,-.130,.0,.140),(.83,.158,-.140,0,.152),(.91,.130,-.112,0,.124),(.965,.078,-.066,0,.074),(1.0,.012,-.010,0,.012)],
+        [.405,.420,.445,.485,.53,.575,.62,.67,.73,.79,.85,.905,.95,.98,1.0],(.405,0,1),(.62,0,0),e=(1,1),over=0,sm=.4)
+    s.patch([(.122*math.sin(a),.418,.122*math.cos(a)) for a in np.linspace(0,math.pi,9)]+[(0,.450,0)],[(i,i+1,9) for i in range(8)],[(.05*math.sin(a),.05*math.cos(a)) for a in np.linspace(0,math.pi,9)]+[(0,0)],np.zeros((10,3)),'gums',lambda c:np.array([0,-1,0]),sm=0)
+    s.ball((.070,.545,.072),.052,10,'brow',mirror=True,sq=(1.0,1.05,.95),sm=.4,rows=6); s.eye(0,0,.040,lid=.42,tilt=.14,low=.18,bulge=.78,at=((.094,.538,.074),(1,-.24,.16),True),sink=0,socket=0)
+    s.tube([(.090,.640,-.020),(.128,.600,-.034),(.150,.560,-.036)],[.030,.024,.021],7,'siphon',mirror=False)
+    r=random.Random(3)
+    for i in range(8):
+        a=(i+.5)*math.pi/4; c,z=math.cos(a),math.sin(a); L=[.98,.88,1.02,.92,.90,1.0,.86,.96][i]; sp=[.15,.19,.17,.21,.20,.16,.20,.17][i]; tw=[.05,.03,.06,.02,.05,.03,.06,.03][i]; f=lambda R,y,t:(c*R-z*t,.42-(.42-y)*L,z*R+c*t)
+        pts=[(c*.080,.445,z*.080),(c*.112,.405,z*.112),f(sp*.95,.300,tw*.3),f(sp*1.18,.180,tw*.9),f(sp*1.02,.070,tw*1.7),f(sp*.66,.010,tw*1.9),f(sp*.38,.050,tw*1.3),f(sp*.46,.105,tw*.75)]
+        s.tube(bend(pts,14),np.interp(np.linspace(0,1,14),[0,.12,.5,.85,1],[.046,.044,.028,.012,.0030]),7,'arm',rig=[(0,0,.16*(k/13)**1.6) for k in range(14)],chart='arm%d'%(i%4),sm=.35,ref=(c,0,z))
+    def skin(D,c):
+        n=vn(D.y*13,D.z*15+D.x*9,3)*.6+vn(D.y*31,D.z*33+D.x*21,6)*.4; c=mix(c,'#5b2a55',.62*ss(.54,.63,n)); return mix(c,'#ffc7a0',.60*ss(.36,.27,n))
+    def body(D):
+        c=layers(D,['#ffd9c0',(-.60,.16,'#f0a596'),(-.15,.18,'#c0688a'),(.35,.18,'#96467e'),(.80,.14,'#74366c')],.06); c=skin(D,c); b=blobs(D,.052,(.10,.24),8,p=.6); c=mix(c,'#8fe6dc',.80*ss(-.0015,.0015,b)*ss(.66,.72,D.y)*ss(-.35,-.1,D.a)); return planes(strokes(c,D),D)
+    def arm(D):
+        c=mix('#a04c80','#e59aa0',ss(.15,1,D.a)); n=vn(D.a*17,D.b*5,4); c=mix(c,'#6a3060',.5*ss(.58,.68,n)); u=np.abs(D.b-.5); c=mix(c,'#ffdcc4',.95*ss(.24,.18,u)); t=D.a*17; q=np.hypot((t-np.floor(t)-.5),(u-.075)*7.5*(1-.25*D.a)); c=mix(c,'#c86a86',.85*(1-ss(.36,.42,q))); c=mix(c,'#fff6ea',.95*(1-ss(.25,.30,q))); return planes(c,D)
+    fins(s,body=body,brow=lambda D:planes(strokes(skin(D,mix('#d98a94','#96467e',ss(.03,.10,D.z))),D),D),lid=lambda D:planes(np.repeat(rgb('#c9708c')[None],len(D.y),0),D),siphon=flat('#e8a39a'),arm=arm,gums=flat('#5c2446',.5),eye=iris('#ffd36a',rim='#3f1c3c',pupil=.52,shape=.62)); s.hold=dict(mouth=[.10,0],root=[.90,0,.07],keel=[-.10]*8+[-.112,-.092,-.085,-.086,-.088,-.102,-.122,-.135,-.140,-.128,-.110,-.070,-.012]); return s
+# ================================================================ the second shoal: open sea
+def mahi():
+    """a sunset with a forehead"""
+    s=Fish('mahi'); s.body([(0,.050,-.034,-.020,.030),(.014,.092,-.050,-.034,.044),(.04,.136,-.070,-.044,.056),(.078,.164,-.090,-.044,.066),(.13,.176,-.106,-.020,.074),(.21,.172,-.114,-.004,.074),(.34,.146,-.108,0,.066),(.50,.110,-.088,0,.050),(.66,.068,-.058,0,.033),(.79,.032,-.029,0,.017),(.865,.027,-.025,0,.008)],
+        [0,.010,.028,.052,.078,.120,.165,.215,.27,.34,.42,.51,.60,.69,.78,.865],(.078,.012,1.05),(.215,.034,.011),lip=.0070)
+    s.eye(.112,.014,.029,lid=.42,tilt=-.12,low=.10); s.tail([(1.0,.190),(.965,.120),(.920,.048),(.902,0),(.920,-.048),(.965,-.120),(.998,-.184)],15,thick=.010,dip=.0,seg=3,h=.020,bow=(-.012,0))
+    s.crest(.085,.765,[(0,.040,.004),(.05,.092,.014),(.16,.118,.028),(.45,.092,.034),(.8,.056,.030),(1,.024,.03)],29,dip=.12,thick=.009,seg=3); s.crest(.420,.770,[(0,.054,.018),(.08,.068,.03),(.5,.046,.03),(1,.020,.03)],15,low=True,chart='anal',dip=.14,thick=.007,seg=2)
+    s.pair(.242,-.030,[(.085,.040),(.150,.030),(.120,.0),(.060,-.022)],7,.036,.5,.15,cup=.25,thick=.006); s.pair(.262,-.104,[(.105,.014),(.142,-.010),(.075,-.026)],5,.026,.35,.7,chart='pel',thick=.006,seg=2,flap=.4)
+    def pat(c,D):
+        n=vn(D.y*9,D.b*11,6); c=mix(c,'#7ae0a0',.45*ss(.55,.70,n)*ss(-.1,.15,D.a)*ss(.75,.4,D.a)); b=blobs(D,.030,(.09,.23),3,p=.62); c=mix(c,'#1a6fc0',.92*ss(-.001,.001,b)*ss(.10,.16,D.y)*ss(.84,.72,D.y)*ss(-.75,-.45,D.a)); b=blobs(D,.052,(.05,.12),12,p=.5); return mix(c,'#c8fff0',.85*ss(-.001,.001,b)*ss(.0,.2,D.a)*ss(.18,.24,D.y))
+    coat(s,['#fff3a8',(-.62,.12,'#ffe257'),(-.16,.14,'#f6cf2e'),(.12,.10,'#9fcf4a'),(.36,.10,'#35b37c'),(.70,.12,'#128a92'),(.90,.08,'#126a9a')],pat,.022,cheek=(.165,-.040,.055,'#ffb84a',.6),rim=.14,light=.22,wob=.05)
+    f=finpaint('#0f62a8','#2fa2d6',rim='#7ff0e4',rimw=.06,ray='#0c4a86'); fins(s,fin=f,tail=finpaint('#c9a81e','#ffe45c',rim='#e79a1c',rimw=.07),pec=finpaint('#2a9aa8','#ffe88a',rim='#1a6fa8'),pel=finpaint('#2a86b0','#ffd84a'),lips=flat('#f3c93c'),eye=iris('#ffcf4a',rim='#123c60',pupil=.55)); return s
+def sturgeon():
+    """a knight from before there were castles"""
+    s=Fish('sturgeon'); s.body([(0,.004,-.010,-.003,.009),(.03,.016,-.024,-.004,.025),(.08,.036,-.036,-.004,.044),(.14,.062,-.050,-.004,.060),(.20,.082,-.066,-.002,.072),(.30,.096,-.080,0,.080),(.42,.092,-.080,0,.074),(.56,.070,-.062,0,.054),(.69,.044,-.040,.002,.031),(.79,.030,-.024,.004,.016),(.86,.030,-.016,.008,.007)],
+        [0,.020,.05,.085,.125,.165,.205,.25,.31,.38,.45,.53,.61,.69,.77,.86],(0,0,1),(.205,.020,.010),e=(.74,.70),sm=.18); nose(s)
+    s.eye(.112,.018,.0175,lid=.34,tilt=-.12); s.fin([(.835,.030),(.850,.026),(.862,.016),(.862,.002),(.852,-.010),(.835,-.018)],[(.985,.158),(1.0,.150),(.955,.075),(.915,.010),(.908,-.045),(.925,-.090)],'tail','tail',thick=.009,seg=3,dip=.04,bow=(-.004,-.006))
+    s.crest(.640,.745,[(0,.080,.045),(.25,.092,.065),(1,.018,.055)],8,dip=.08,thick=.008,seg=2); s.crest(.680,.755,[(0,.060,.04),(.25,.070,.055),(1,.014,.045)],6,low=True,chart='anal',dip=.08,thick=.007,seg=2)
+    s.pair(.235,-.048,[(.110,.040),(.145,.014),(.110,-.022),(.050,-.032)],7,.044,1.0,.38,cup=.3,thick=.010); s.pair(.590,-.046,[(.060,.014),(.080,-.006),(.045,-.020)],5,.024,.7,.7,chart='pel',thick=.006,seg=2,flap=.4)
+    for x,y in ((.010,.066),(.028,.070)): s.tube(bend([(x,y,-.028),(x*1.2,y-.004,-.052),(x*1.35,y+.008,-.078)],5),[.0052,.0046,.0040,.0030,.0012],5,'barbel',mirror=True,rig=[(0,0,.0025*k) for k in range(5)])
+    s.ball((0,.126,-.045),.026,10,'lips',sq=(1.15,.85,.55),sm=.5); s.ball((0,.124,-.054),.0165,8,'gums',sq=(1.15,.75,.45),sm=.3)
+    def plate(p,n,r,h,l,part='scute',mirror=True):
+        """bony shield: a kite with a keel, standing proud of the skin"""
+        n=unit(n); t=unit(np.array([0,1,0])-n*n[1]); b=np.cross(n,t); p=np.asarray(p,float)-n*.004; P=[p-t*l,p+b*r-t*l*.05,p+t*l*1.05+n*h*.55,p-b*r-t*l*.05,p+n*h+t*l*.18]; s.patch(P,[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],[(-l,0),(0,r),(l,0),(0,-r),(.1*l,0)],[(0,0,0),(0,1,0),(.4,1,0),(0,1,0),(1,0,0)],part,lambda c:n*1.+(c-p-n*h*.3)*8,chart=part+'%.3f'%r,g=part+str(len(s.F)),sm=0,mirror=mirror)
+    for i in range(11): y=.225+i*.041; q=math.sin(math.pi*min(1,(i+2.2)/11*.86))**.6; plate((0,y,float(s.top(y))),(0,-.12,1),.026*q+.005,.036*q,.025,mirror=False)
+    for i in range(20): y=.222+i*.030; q=1-.55*i/19; z=float(s.mid(y))+.012; plate((s.side(y,z),y,z),s.normal(y,z)+np.array([0,.0,.10]),.0215*q,.015*q,.0170*q+.002)
+    for i in range(10): y=.255+i*.037; q=1-.45*i/9; z=float(s.bot(y))*.80; plate((s.side(y,z),y,z),s.normal(y,z),.0150*q,.013*q,.0175*q)
+    for y,z,r in ((.150,.052,.022),(.185,.062,.022),(.170,.022,.018),(.105,.044,.016)): plate((s.side(y,z),y,z),s.normal(y,z),r,.006,r*1.05,'skull')
+    def pat(c,D): n=vn(D.y*17,D.b*24,3)*.6+vn(D.y*44,D.b*56,5)*.4; c=mix(c,'#4a4a58',.45*ss(.54,.66,n)*ss(.0,.25,D.a)); c=mix(c,'#c9c2a8',.40*ss(.36,.26,n)*ss(-.1,.2,D.a)); return mix(c,'#5b5560',.35*ss(.05,.0,D.c))
+    coat(s,['#fff6e6',(-.52,.10,'#f6ead2'),(-.18,.10,'#c4b7a6'),(.10,.12,'#7f8698'),(.48,.14,'#586680'),(.85,.10,'#43506c')],pat,cheek=(.165,-.022,.045,'#e6bfa0',.55),wob=.05)
+    f=finpaint('#5f5f70','#a6a0a0',rim='#dcd2c0'); bone=lambda D:planes(mix(mix('#fff3d8','#cdbb9c',ss(.2,1,D.b)),'#fffaf0',.8*ss(.4,1,D.a)),D,1.5); fins(s,fin=f,tail=finpaint('#565668','#8d8890',rim='#c9beb0',rimw=.06),pec=finpaint('#6d6a78','#c2b8b0',rim='#efe2cc'),scute=bone,skull=lambda D:planes(mix('#9a9296','#b9b0ac',D.a),D,1.4),barbel=flat('#e3c8b0'),lips=flat('#e8b9a6'),gums=flat('#7a4650'),eye=iris('#e8b95a',pupil=.50)); return s
+def sailfish():
+    """hoists its flag for every occasion"""
+    s=Fish('sailfish'); s.body([(.205,.022,-.026,-.004,.021),(.225,.034,-.040,-.012,.031),(.265,.054,-.058,-.016,.044),(.32,.076,-.074,-.010,.056),(.41,.088,-.086,0,.062),(.53,.082,-.080,0,.055),(.67,.054,-.054,0,.036),(.80,.023,-.024,0,.018),(.875,.020,-.020,0,.007)],
+        [.205,.213,.228,.250,.275,.305,.340,.385,.44,.51,.59,.67,.75,.81,.875],(.250,.008,1.12),(.340,.024,.009),lip=.0050)
+    s.eye(.274,.017,.0235,lid=.42,tilt=-.28,low=.08); n=8; ring=lambda y,w,h,z:[(w*math.cos(a),y,z+h*math.sin(a)) for a in np.arange(n+1)*2*math.pi/n]
+    Rr=[ring(*q) for q in ((.234,.029,.023,.006),(.198,.022,.016,.008),(.14,.0140,.0100,.010),(.07,.0085,.0062,.014),(.0,.0016,.0014,.018))]; P=np.array([p for r in Rr for p in r]); s.patch(P,[(i*(n+1)+k,i*(n+1)+k+1,(i+1)*(n+1)+k+1,(i+1)*(n+1)+k) for i in range(4) for k in range(n)],[(p[1],k%(n+1)/n*.09) for k,p in enumerate(P)],[(p[1],(k%(n+1))/n,0) for k,p in enumerate(P)],'bill',lambda c:np.array([c[0],0,c[2]-.010]),sm=.2,mirror=False)
+    s.tail([(1.0,.182),(.962,.105),(.922,.040),(.908,0),(.922,-.040),(.962,-.105),(.996,-.176)],15,thick=.010,dip=0,seg=3,h=.016,bow=(-.012,0))
+    s.crest(.330,.715,[(0,.120,-.010),(.07,.205,.000),(.22,.262,.018),(.45,.300,.040),(.66,.318,.062),(.82,.262,.074),(.94,.130,.066),(1,.040,.04)],21,'sail','sail',dip=.045,thick=.010,seg=5,bow=(.012,.0)); s.crest(.760,.800,[(0,.030,.02),(1,.010,.03)],3,chart='dor2',thick=.004,seg=1); s.crest(.610,.700,[(0,.066,.03),(.25,.078,.05),(1,.012,.04)],6,low=True,chart='anal',dip=.05,thick=.007); s.crest(.762,.802,[(0,.028,.02),(1,.010,.03)],3,low=True,chart='an2',thick=.004,seg=1)
+    s.pair(.362,-.040,[(.085,.022),(.140,.014),(.105,-.004),(.050,-.016)],6,.030,.45,.45,cup=.25,thick=.006); s.fin([(.372,-.070),(.384,-.074)],[(.600,-.142),(.640,-.140)],'pel','pel',thick=.0045,seg=4,dip=0,bow=(-.0,-.018),place=lambda q,h:np.array([.012+h+.05*(q[0]-.372),q[0],q[1]]),mirror=True,rig=lambda a:(0,0,.012*a[0]**2))
+    s.fin([(.782,.013),(.81,.014),(.848,.011)],[(.792,.024),(.825,.036),(.860,.020)],'keel','keel',thick=.007,seg=1,dip=0,place=lambda q,h:np.array([q[1],q[0],h]),mirror=True)
+    def pat(c,D):
+        w=(D.y-.385)/.040; i=np.round(w); m=ss(.40,.42,D.y)*ss(.80,.72,D.y)*ss(-.42,-.25,D.a)*ss(.62,.45,D.a); c=mix(c,'#8fe0f4',.85*m*(1-ss(.0036,.0060,np.hypot((w-i)*.040,(D.b/.0165-np.round(D.b/.0165))*.0165)))); return mix(c,'#e8a94e',.40*ss(.16,.02,np.abs(D.a-.02))*ss(.30,.40,D.y)*ss(.86,.7,D.y))
+    coat(s,['#fdf8ee',(-.50,.10,'#e6e9ea'),(-.10,.09,'#a9bccb'),(.18,.05,'#3f78b8'),(.42,.07,'#2456a0'),(.80,.10,'#1b3a7a')],pat,cheek=(.305,-.022,.035,'#ecd2b4',.6),wob=.03)
+    def spots(c,D): b=blobs(type('d',(),dict(y=D.c*.034,b=D.a*.26,z=0*D.y)),.030,(.14,.30),6,p=.78); return mix(c,'#122a66',.88*ss(-.001,.001,b)*ss(.10,.2,D.a)*ss(.97,.90,D.a))
+    f=finpaint('#24509a','#4f86c4',rim='#17306a',rimw=.05); fins(s,fin=f,sail=finpaint('#2a4fae','#4aa0e0',mid='#2f72cc',rim='#17306a',rimw=.035,mark=spots,ray='#1f3f92',rayw=.10),pel=flat('#1f3f86'),tail=finpaint('#1e4288','#3568ac',rim='#142c62',rimw=.06),pec=finpaint('#2d5a9e','#7fa9d0',rim='#1b3a7a'),keel=flat('#2f5f9e'),lips=flat('#7089ab'),bill=lambda D:planes(mix(mix('#7f94b4','#e6e6dc',ss(.24,.0,D.a)),'#2f5288',.75*ss(.30,.05,np.abs(D.b-.25))),D),eye=iris('#f2c65a',rim='#152a56',pupil=.55)); return s
+def sunfish():
+    """forgot to grow a tail and never looked back"""
+    s=Fish('sunfish'); s.body([(0,.022,-.032,-.004,.024),(.022,.072,-.082,-.010,.050),(.06,.146,-.154,-.010,.080),(.13,.236,-.240,-.006,.110),(.25,.312,-.314,0,.134),(.40,.342,-.342,0,.134),(.56,.338,-.338,0,.108),(.72,.316,-.316,0,.074),(.82,.290,-.290,0,.048),(.880,.264,-.264,0,.026)],
+        [0,.010,.026,.055,.095,.15,.215,.29,.37,.46,.55,.64,.73,.80,.845,.880],(.026,.020,1.0),(.29,0,0),e=(.86,.86),lip=.0150,over=0)
+    s.eye(.150,.052,.044,lid=.34,tilt=.12,low=.20,bulge=.70,out=.2); s.tail([(.905,.268),(.952,.216),(.984,.120),(1.0,0),(.984,-.120),(.952,-.216),(.905,-.268)],11,thick=.024,dip=.30,seg=3,h=.262,y=.878,fold=.8,sm=.3)
+    s.crest(.640,.830,[(0,.215,.130),(.14,.296,.200),(.35,.268,.195),(.7,.170,.150),(1,.050,.09)],9,chart='dor2',dip=.05,thick=.018,seg=4,bow=(-.014,0),fold=.6); s.crest(.640,.830,[(0,.205,.130),(.14,.282,.200),(.35,.254,.195),(.7,.160,.150),(1,.046,.09)],9,low=True,chart='anal',dip=.05,thick=.018,seg=4,bow=(-.014,0),fold=.6)
+    s.pair(.345,-.010,[(.042,.060),(.082,.052),(.098,.004),(.078,-.036),(.032,-.048)],8,.066,1.0,-.05,cup=.4,thick=.009,seg=2)
+    def pat(c,D):
+        n=vn(D.y*7,D.b*7,3)*.55+vn(D.y*17,D.b*17,5)*.30+vn(D.y*36,D.b*36,8)*.15; c=mix(c,'#f4f1e6',.75*ss(.54,.62,n)*ss(-.75,-.2,D.a)*ss(.12,.24,D.y)); c=mix(c,'#4f6480',.45*ss(.40,.30,n)*ss(-.1,.3,D.a)); b=blobs(D,.060,(.08,.20),4,p=.55); return mix(c,'#fffdf4',.85*ss(-.002,.002,b)*ss(-.35,.0,D.a)*ss(.2,.28,D.y))
+    coat(s,['#fffaf0',(-.62,.14,'#f3efe6'),(-.22,.18,'#c9d3da'),(.18,.18,'#93a7ba'),(.58,.16,'#6b829d'),(.88,.10,'#526a88')],pat,cheek=(.165,-.060,.08,'#ffb7a0',.70),edge=0,wob=.09)
+    f=finpaint('#5d7592','#8fa3b8',rim='#dfe6e6',rimw=.05); fins(s,fin=f,tail=finpaint('#8093a8','#cfd6d8',rim='#f7f3e8',rimw=.10),pec=finpaint('#7389a2','#c6cfd4',rim='#f0eee4'),lips=flat('#e9c6b4'),eye=iris('#f0c874',rim='#2c3a52',pupil=.56)); return s
+def hammerhead():
+    """two points of view on everything"""
+    s=Fish('hammerhead'); s.body([(.055,.030,-.030,0,.066),(.10,.044,-.044,0,.070),(.16,.066,-.062,0,.080),(.25,.094,-.084,0,.094),(.35,.108,-.094,0,.100),(.47,.096,-.082,0,.084),(.61,.062,-.052,.002,.054),(.73,.036,-.028,.004,.029),(.80,.026,-.018,.005,.016),(.855,.026,-.014,.007,.007)],
+        [.055,.08,.11,.145,.185,.23,.28,.335,.39,.45,.52,.60,.68,.76,.81,.855],(.055,0,1),(.28,0,0),e=(.94,.92),sm=.30)
+    X=[0,.045,.090,.135,.172,.196,.206]; FR=[.006,.000,.012,.004,.018,.030,.046]; BK=[.140,.128,.110,.108,.112,.106,.094]; T=[.036,.034,.029,.024,.021,.018,.009]; pr=[(0,0),(.10,.62),(.40,1),(.78,.66),(1,0),(.78,-.66),(.40,-1),(.10,-.62)]; m=len(pr); P=[];Q=[];A=[]
+    for i,x in enumerate(X):
+        for a,b in pr+pr[:1]: y=FR[i]+(BK[i]-FR[i])*a; P.append((x,y,T[i]*b)); 
+        w=np.r_[0,np.cumsum([math.hypot((BK[i]-FR[i])*(p[0]-q[0]),T[i]*(p[1]-q[1])) for p,q in zip((pr+pr[:1])[1:],pr)])]
+        for j in range(m+1): Q.append((x*1.05,w[j])); A.append((j/m,x,P[-(m+1)+j][2]))
+    s.patch(P,[(i*(m+1)+j,i*(m+1)+j+1,(i+1)*(m+1)+j+1,(i+1)*(m+1)+j) for i in range(len(X)-1) for j in range(m)],Q,A,'hammer',lambda c:np.array([.10*(c[0]>.19)*c[0]*5,(c[1]-.07)*.5,c[2]]),sm=.25); c0=np.array(P[-(m+1):-1]).mean(0); s.patch(np.r_[P[-(m+1):],[c0+[.003,0,0]]],[(j,j+1,m+1) for j in range(m)],[(p[1],p[2]) for p in P[-(m+1):]]+[(c0[1],c0[2])],[(.5,.2,p[2]) for p in P[-(m+1):]]+[(.5,.2,0)],'hammer',lambda c:np.array([1,0,0]),chart='hamtip',sm=.2)
+    s.eye(0,0,.0205,lid=.34,tilt=-.16,low=.08,bulge=.75,at=((.197,.066,.002),(1,-.10,.06),True),sink=0,socket=1.0)
+    s.patch([(0,.112,-.047),(.030,.118,-.048),(.050,.142,-.052),(.056,.168,-.058),(.030,.150,-.060),(0,.142,-.060)],[(0,1,4,5),(1,2,3,4)],[(0,0),(.03,.005),(.05,.03),(.055,.055),(.03,.04),(0,.03)],np.zeros((6,3)),'gums',lambda c:np.array([0,0,-1]),sm=0); s.tube([(0,.110,-.046),(.032,.116,-.047),(.054,.142,-.052),(.060,.172,-.058)],[.0062,.0062,.0056,.0030],5,'lips',mirror=True,half=True)
+    for x,y in ((.010,.117),(.026,.121),(.040,.133),(.048,.150)): s.cone((x,y,-.050),(0,.25,-1),.0075,.016,3,'tooth')
+    sk=dict(dip=0,fold=.85,sm=.25)
+    s.fin([(.350,.092),(.385,.096),(.420,.094),(.452,.088)],[(.455,.292),(.478,.298),(.488,.215),(.505,.120)],'fin','dor1',thick=.013,seg=4,bow=(-.018,.006),**sk); s.crest(.655,.715,[(0,.040,.04),(.4,.046,.055),(1,.014,.07)],4,chart='dor2',thick=.007,seg=2,**sk); s.crest(.645,.715,[(0,.040,.035),(.4,.046,.05),(1,.014,.07)],4,low=True,chart='anal',thick=.007,seg=2,**sk)
+    s.pair(.305,-.052,[(.150,.052),(.232,.036),(.200,.004),(.090,-.020)],6,.062,.95,.55,cup=.18,thick=.013,seg=3,**sk); s.pair(.565,-.050,[(.050,.014),(.064,-.004),(.036,-.018)],4,.028,.7,.7,chart='pel',thick=.007,seg=2,flap=.4,**sk)
+    s.fin([(.818,.026),(.838,.026),(.856,.018),(.858,.004),(.848,-.008),(.826,-.014)],[(.975,.262),(1.0,.258),(.948,.120),(.900,.010),(.905,-.060),(.925,-.118)],'tail','tail',thick=.011,seg=4,bow=(-.012,-.004),dip=0,fold=.8,sm=.2)
+    def gills(c,D):
+        for i in range(5): c=mix(c,'#3f4d63',.85*line(D.y-(.196+i*.0185)-.010*np.sin(np.clip((D.a+.2)*2.2,-1,1)*1.5),.0048,.0012)*ss(.42,.32,D.a)*ss(-.55,-.42,D.a))
+        n=vn(D.y*9,D.b*11,4); return mix(c,'#51637c',.35*ss(.56,.68,n)*ss(.0,.25,D.a))
+    skin=['#fffaf2',(-.40,.05,'#f3efe8'),(-.14,.05,'#a3b2bf'),(.12,.12,'#8195a8'),(.55,.16,'#657a92'),(.86,.12,'#52667f')]; coat(s,skin,gills,edge=0,wob=.05)
+    def hammer(D): c=mix('#f6f1ea','#8397aa',ss(-.010,.002,D.z+.004*(vn(D.y*30,D.x*30,2)-.5))); c=mix(c,'#667b93',ss(.008,.034,D.z)); return planes(strokes(c,D),D)
+    f=skinfin('#6b8098','#7d90a5',rim='#4d5f78',rimw=.10); fins(s,hammer=hammer,fin=f,tail=f,pec=skinfin('#7b8ea2','#8c9caf',rim='#4d5f78',rimw=.10),lid=lambda D:planes(np.repeat(rgb('#8fa2b4')[None],len(D.y),0),D),gums=flat('#7a3444',.5),lips=flat('#c9b6b0'),tooth=flat('#fffdf4'),eye=iris('#f0c45a',rim='#26303f',pupil=.42)); s.hold=dict(mouth=[.115,-.050]); return s
+def coelacanth():
+    """declared extinct, was merely asleep"""
+    s=Fish('coelacanth'); s.body([(0,.030,-.058,-.022,.040),(.03,.068,-.092,-.042,.064),(.07,.104,-.120,-.054,.082),(.125,.132,-.140,-.050,.096),(.20,.156,-.158,-.018,.108),(.32,.168,-.168,0,.110),(.46,.160,-.160,0,.098),(.60,.134,-.134,0,.076),(.72,.104,-.104,0,.050),(.82,.074,-.074,0,.028),(.885,.046,-.046,0,.011)],
+        [0,.014,.040,.078,.125,.170,.225,.28,.35,.43,.52,.61,.69,.76,.83,.885],(.125,.020,1.0),(.225,.040,.018),lip=.0125,e=(.86,.86))
+    s.eye(.112,.040,.036,lid=.44,tilt=-.10,low=.24); s.tail([(.968,.040),(.992,.022),(1.0,0),(.992,-.022),(.968,-.040)],7,part='tuft',thick=.009,dip=.12,seg=2,h=.030)
+    for low,ch in ((False,'lobU'),(True,'lobD')): s.crest(.680,.872,[(0,.050,.030),(.25,.098,.052),(.7,.112,.076),(1,.066,.090)],12,low=low,part='tail',chart=ch,dip=.12,thick=.012,seg=3)
+    s.crest(.285,.395,[(0,.110,.020),(.3,.152,.050),(.7,.128,.074),(1,.052,.070)],8,dip=.28,thick=.012,seg=3)
+    def lobe(p,d,L,r,R,up,part='lobe',mirror=True,flap=1.,n=9,spread=78,cup=.15):
+        """fin on a fleshy arm: scaly stalk, then a round fan"""
+        p,d=np.asarray(p,float),unit(d); u=unit(np.asarray(up,float)-d*np.dot(up,d)); nn=np.cross(d,u); q=[p+d*L*t for t in (0,.35,.72,1)]; ng=7; P=[];Q=[];A=[];G=[]; rr=[r*1.15,r*1.05,r*.86,r*.62]
+        for i,(c,k) in enumerate(zip(q,rr)):
+            for j in range(ng+1): a=2*math.pi*j/ng; P.append(c+u*math.cos(a)*k+nn*math.sin(a)*k*.52); Q.append((L*[0,.35,.72,1][i],r*4.6*j/ng)); A.append((i/3,j/ng,0)); G.append((flap*.35*L*i/3 if mirror else 0,0,0))
+        s.patch(P,[(i*(ng+1)+j,i*(ng+1)+j+1,(i+1)*(ng+1)+j+1,(i+1)*(ng+1)+j) for i in range(3) for j in range(ng)],Q,A,'stalk',lambda c:c-(p+d*np.dot(c-p,d)),chart='stalk%.2f'%L,g='stalk'+str(len(s.F)),sm=.3,mirror=mirror,rig=G if mirror else None)
+        a=np.radians(np.linspace(spread,-spread,n)); o=p+d*L*.80; root=[(.02*math.cos(t)*0+r*.30*math.cos(t),r*.62*math.sin(t)) for t in a]; tip=[(R*(1-.12*abs(t))*math.cos(t*.86)+.012,R*.86*math.sin(t*.86)) for t in a]; s.fin(root,tip,part,part+'%.2f'%L,thick=.010,seg=3,dip=.13,place=lambda q,h:o+d*q[0]+u*q[1]+nn*(h-cup*q[0]**2/R),mirror=mirror,rig=(lambda a:(flap*(.35*L+a[0]*R*.8),0,0)) if mirror else None)
+    lobe((s.side(.270,-.060)-.020,.270,-.060),(.62,1,-.42),.105,.040,.110,(0,.42,1)); lobe((s.side(.470,-.115)-.020,.470,-.115),(.45,1,-.70),.090,.034,.090,(0,.7,1),flap=.7)
+    lobe((0,.545,.130),(0,1,.72),.090,.036,.092,(0,-.72,1),mirror=False,cup=0); lobe((0,.620,-.112),(0,1,-.72),.085,.034,.088,(0,.72,1),mirror=False,cup=0)
+    def pat(c,D):
+        b=blobs(D,.070,(.14,.36),4,p=.72); c=mix(c,'#f4f1e2',.90*ss(-.002,.002,b)*ss(.06,.12,D.y)); b=blobs(D,.034,(.10,.24),9,p=.5); c=mix(c,'#d6e4e4',.75*ss(-.0015,.0015,b)); n=vn(D.y*12,D.b*14,2); return mix(c,'#1d2f5e',.45*ss(.56,.70,n)*ss(-.3,.1,D.a))
+    coat(s,['#a9bfd6',(-.60,.14,'#6f92bc'),(-.15,.16,'#41679f'),(.30,.16,'#2f4f8a'),(.75,.14,'#243c70')],pat,.050,cheek=(.175,-.050,.06,'#8fa6cc',.5),rim=.40,light=.30,var=.16,edge=.34)
+    def spk(c,D): d=np.hypot((D.c-np.floor(D.c)-.5)*.7,(D.a*4-np.floor(D.a*4)-.5)); return mix(c,'#f0f0e4',.80*(1-ss(.16,.22,d))*ss(.1,.2,D.a)*ss(.9,.8,D.a)*(hsh(np.floor(D.c),np.floor(D.a*4),3)>.45))
+    f=finpaint('#2c4a84','#6f9ccc',rim='#cfe0ea',rimw=.06,mark=spk); st=lambda D:planes(mix(mix('#35568f','#4a74ac',ss(.0,1,D.a)),'#f0eedf',.85*ss(-.03,.03,vn(D.a*6+D.y*21,D.b*7,5)-.66)),D,1.1); fins(s,fin=f,tail=f,tuft=finpaint('#35568f','#9cc0dc',rim='#eef4ee'),lobe=f,stalk=st,lips=flat('#7f9cc4'),gums=flat('#6a3a5a',.6),eye=iris('#c8f06a',rim='#16243f',pupil=.48)); return s
+MAKE={k:globals()[k] for k in ORDER}
+HOLD=dict(sunfish=dict(root=[.93,-.02,.035]),crab=dict(mouth=[.08,.04],keel=[-.075]*21,root=[.9,0,.05]),swordfish=dict(mouth=[.285,-.012]),squid=dict(mouth=[.07,0],keel=[-.05]*7+[-.066]+[-.080,-.094,-.096,-.095,-.093,-.090,-.082,-.073,-.060,-.048,-.036,-.02,-.004],root=[.86,0,.046]),boot=dict(mouth=[.40,.39],keel=[-.47]*11+[-.52]*10,root=[.70,-.2,.1]))
 def make(k):
     s=MAKE[k](); im=s.bake(); return k,im,s.V,s.rig,s.grip(**HOLD.get(k,{})),[dict(v=f['v'],p=f['p'],sm=f['sm'],mat=f['mat']) for f in s.F]
+def slim(p):
+    """rewrite COLOR_0 as bytes and TEXCOORD_0 as 16 bit fractions (plain glTF 2.0); places, normals and _RIG stay floats for the game"""
+    import struct
+    d=open(p,'rb').read(); n=struct.unpack('<I',d[12:16])[0]; j=json.loads(d[20:20+n]); b=d[28+n:]; out=bytearray(); acc=j['accessors']; bv=j['bufferViews']; use={}
+    for m in j['meshes']:
+        for q in m['primitives']: use.update({i:k for k,i in q['attributes'].items()})
+    for i,v in enumerate(bv):
+        o=v.get('byteOffset',0); raw=b[o:o+v['byteLength']]; mine=[k for k,a in enumerate(acc) if a.get('bufferView')==i]; k=use.get(mine[0]) if len(mine)==1 and 'byteStride' not in v else None; a=acc[mine[0]] if k else None
+        if k=='TEXCOORD_0' and a['componentType']==5126: raw=np.round(np.clip(np.frombuffer(raw,'<f4'),0,1)*65535).astype('<u2').tobytes(); a.update(componentType=5123,normalized=True)
+        if k=='COLOR_0' and a['componentType']==5123: raw=np.round(np.frombuffer(raw,'<u2')/257).astype('u1').tobytes(); a.update(componentType=5121,normalized=True)
+        if k in ('TEXCOORD_0','COLOR_0'): a.pop('min',None); a.pop('max',None)
+        while len(out)%4: out+=b'\0'
+        v['byteOffset']=len(out); v['byteLength']=len(raw); out+=raw
+    while len(out)%4: out+=b'\0'
+    j['buffers']=[dict(byteLength=len(out))]; s=json.dumps(j,separators=(',',':')).encode(); s+=b' '*(-len(s)%4); open(p,'wb').write(struct.pack('<4sIII4s',b'glTF',2,28+len(s)+len(out),len(s),b'JSON')+s+struct.pack('<I4s',len(out),b'BIN\0')+out)
 if __name__=='__main__':
     from multiprocessing import Pool
     os.makedirs(ENV,exist_ok=True); W,H=CELL; sheet=ENV+'/fish.png'
     with Pool(min(4,os.cpu_count() or 1)) as p: got=p.map(make,ORDER,1)
-    A=np.zeros((H*4,W*4,3),np.uint8)
+    A=np.zeros((H*8,W*4,3),np.uint8)
     for i,(k,im,*_) in enumerate(got): A[i//4*H:i//4*H+H,i%4*W:i%4*W+W]=np.round(im)
     Image.fromarray(A).save(sheet)
     from geo import *
     reset(); T={}; mats=images(['fish','eye','lure'],ENV,dict(eye='fish',lure='fish'))
     for i,(k,im,V_,rig,hold,F) in enumerate(got):
         m=Mesh(); m.v=[V(p) for p in V_]; m.w=[None]*len(V_)
-        for f in F: m.f.append(list(f['v'])); m.uv.append([((i%4*W+x)/(W*4),1-(i//4*H+y)/(H*4)) for x,y in f['p']]); m.mat.append(f['mat']); m.col.append((1,1,1)); m.sm.append(f['sm']); m.noao.append(f['mat']!='fish')
+        for f in F: m.f.append(list(f['v'])); m.uv.append([((i%4*W+x)/(W*4),1-(i//4*H+y)/(H*8)) for x,y in f['p']]); m.mat.append(f['mat']); m.col.append((1,1,1)); m.sm.append(f['sm']); m.noao.append(f['mat']!='fish')
         o=to_object(m,k,mats,ao(m,.16,18,.42)); T[k]=m.tris(); o['hold']=[round(float(c),4) for c in hold['mouth']+hold['root']+hold['keel']]; at=o.data.attributes.new('_RIG','FLOAT_VECTOR','POINT'); at.data.foreach_set('vector',[c for r in rig for c in r])
-    export(R+'/public/assets/fish.glb',R+'/art/blend/fish.blend'); p=R+'/docs/triangle-counts.json'; o=json.load(open(p)); o.update(T); json.dump(o,open(p,'w'),indent=1); print('TRIS',T)
+    export(R+'/public/assets/fish.glb',R+'/art/blend/fish.blend'); slim(R+'/public/assets/fish.glb'); p=R+'/docs/triangle-counts.json'; o=json.load(open(p)); o.update(T); json.dump(o,open(p,'w'),indent=1); print('TRIS',T)

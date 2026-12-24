@@ -48,7 +48,7 @@ class Fish:
             for k in range(8):
                 a=ANG[k]; sn=math.sin(a); up=k<=MID and rows[0]==0; x=w*max(0,sn)**(e[0] if k<=MID else e[1]); base=m if up else ml; z=base+((t-base) if k<=MID else (b-base)*-1)*math.cos(a)
                 q=s.gb*max(0,sn)**1.3*math.exp(-((y-s.yg)/.055)**2)+s.over*max(0,sn)**1.6*ss(s.yend-.05,s.yend,y); r=s.gk*ss(s.yg-.13,s.yg,y)*max(0,sn)**.7 if plate and y<=s.yg+1e-6 else 0
-                full.append((x+r,(y if up or fr==0 else s.ym-(s.ym-y)*s.kl)+q-(0 if plate else .010*max(0,sn)),z+(r*.35*(1 if k<=MID else -1))))
+                full.append((x+r,(y if up or fr==0 else s.ym-(s.ym-y)*s.kl)+q-(0 if plate or not (s.gb or s.gk) else .010*max(0,sn)),z+(r*.35*(1 if k<=MID else -1))))
             full=np.array(full); arc=np.zeros(8)
             for k in range(MID-1,-1,-1): arc[k]=arc[k+1]+np.linalg.norm((full[k]-full[k+1])[[0,2]])
             for k in range(MID+1,8): arc[k]=arc[k-1]-np.linalg.norm((full[k]-full[k-1])[[0,2]])
@@ -118,10 +118,10 @@ class Fish:
         x=s.side(y,z)-inset; d=unit([out,1,-down]); b=unit(np.array([.10,tilt,1.])-d*np.dot([.10,tilt,1.],d)); nn=unit(np.cross(d,b)); nn=nn if nn[0]>0 else -nn; root=[(0,q) for q in np.linspace(base/2,-base/2,n)]; tip=resample(shape,n); R=max(np.linalg.norm(tip,axis=1))
         s.fin(root,tip,part,chart or part,place=lambda q,h:np.array([x,y,z])+d*q[0]+b*q[1]+nn*(h-cup*q[0]**2/R*.5),mirror=True,rig=lambda a:(flap*a[0]*R,0,0),**k)
     # ---- bits and pieces
-    def tube(s,pts,r,n=6,part='tube',mirror=False,rig=None,half=False,chart=None,sm=.4,mat='fish',flat=1.):
+    def tube(s,pts,r,n=6,part='tube',mirror=False,rig=None,half=False,chart=None,sm=.4,mat='fish',flat=1.,ref=(0,0,1)):
         pts=np.asarray(pts,float); r=np.broadcast_to(r,(len(pts),)); P=[]; Q=[]; A=[]; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(pts,axis=0),axis=1))]; W=max(r)*4; prev=None
         for i,p in enumerate(pts):
-            d=unit(pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]); d=unit([1,0,0]) if half and i==0 else d; a=np.cross(d,[0,0,1]) if prev is None else prev-d*np.dot(prev,d); a=unit(a) if np.linalg.norm(a)>.05 else unit(np.cross(d,[0,1,0])); prev=a; b=np.cross(d,a)
+            d=unit(pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]); d=unit([1,0,0]) if half and i==0 else d; a=(np.cross(d,[0,0,1]) if ref==(0,0,1) else np.asarray(ref,float)-d*np.dot(ref,d)) if prev is None else prev-d*np.dot(prev,d); a=unit(a) if np.linalg.norm(a)>.05 else unit(np.cross(d,[0,1,0])); prev=a; b=np.cross(d,a)
             for k in range(n+1): t=2*math.pi*k/n; P.append(p+(a*math.cos(t)*flat+b*math.sin(t))*r[i]); Q.append((L[i],W*k/n)); A.append((L[i]/L[-1],k/n,p[1]))
         m=n+1; F=[(i*m+k,i*m+k+1,(i+1)*m+k+1,(i+1)*m+k) for i in range(len(pts)-1) for k in range(n)]; cen=lambda c:c-pts[np.argmin(np.linalg.norm(pts-c,axis=1))]
         def out(c):
