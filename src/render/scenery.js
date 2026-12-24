@@ -49,7 +49,7 @@ export function decals(scene, harbor, world) {
   const R = rng(5), floor = (on, x, z, s, c, a = R() * 6.28) => put(on, new V(x, world.ground(x, z), z), new THREE.Euler(-Math.PI / 2, 0, a, 'XYZ'), new V(s, s, .5), c), quay = (x, y, s, c) => put('stone', new V(x, y, .02), new THREE.Euler(0, 0, (R() - .5) * .4), new V(s, s, .6), c);
   floor('cobble', 1.7, -4.6, 3.4, 0, .0); for (const [x, z, s] of [[-13.6, -2.2, 1.7], [10.8, -2.6, 1.6], [-9.4, -1.3, 1.3], [6.2, -5.4, 1.2], [13.2, -4.4, 1.7], [-2.6, -5.6, 1.1]]) floor('cobble', x, z, s, 1); for (const [x, z] of [[-11, -5.2], [8.2, -1.4], [-6.3, -1.1]]) floor('cobble', x, z, 1.3, 3);
   floor('wood', 1.0, 17.8, .9, 4); floor('wood', -1.7, 22.7, .8, 4); floor('wood', .0, 4.2, .95, 5, Math.PI); for (const [x, w] of [[-14.2, 1.5], [-11.3, 1.1], [-5.1, 1.4], [3.6, 1.2], [7.2, 1.5], [13.4, 1.6]]) put('stone', new V(x, .98 - w * .42, .02), new THREE.Euler(0, 0, 0), new V(w, w, .5), 2); quay(-3.1, .6, 1.1, 3); quay(11.6, .55, 1.2, 3); quay(-8.2, .72, .8, 5); quay(9.4, .72, .8, 5);
-  const d = new THREE.Mesh(mergeGeometries(all), mat); d.receiveShadow = true; d.renderOrder = 1; scene.add(d); return made;
+  const d = new THREE.Mesh(mergeGeometries(all), mat); d.name = 'decals'; d.receiveShadow = true; d.renderOrder = 1; scene.add(d); return made;
 }
 /** Fireflies over the meadows, visible from dusk. Small emissive dots, no bloom. */
 export function fireflies(scene, world, splat) {

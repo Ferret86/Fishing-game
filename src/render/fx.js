@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 /** Uniforms shared by everything that is drawn, updated once per frame by World. */
-export const FX = { time: { value: 0 }, night: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, fogCol: { value: new THREE.Color() }, glowCol: { value: new THREE.Color() }, mist: { value: 0 }, day: { value: 1 }, depth: { value: null }, bio: { value: 0 } };
+export const FX = { time: { value: 0 }, night: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, fogCol: { value: new THREE.Color() }, glowCol: { value: new THREE.Color() }, coolCol: { value: new THREE.Color() }, mist: { value: 0 }, day: { value: 1 }, depth: { value: null }, bio: { value: 0 } };
 export const NOISE = `
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
   // moving light net, as sunlight focused by small waves
   float caustic(vec2 p,float t){ mat2 r=mat2(.8,.6,-.6,.8); p+=.35*vec2(sin(p.y*1.3+t*.7),cos(p.x*1.1-t*.6)); float m=1.; for(int k=0;k<2;k++){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); float h=h21(i+g); vec2 o=.5+.42*sin(t*(.6+h*.5)+6.283*vec2(h,fract(h*17.3))); float d=length(g+o-f); if(d<a){ b=a; a=d; } else b=min(b,d); } m=min(m,smoothstep(.0,.20,b-a)); p=r*p*1.37+3.7; } return 1.-m; }`;
-export const FXU = `uniform float fxTime,fxNight,fxMist,fxDay,fxBio; uniform vec3 fxSun,fxSunC,fxFog,fxGlow; uniform sampler2D fxDepth;`;
+export const FXU = `uniform float fxTime,fxNight,fxMist,fxDay,fxBio; uniform vec3 fxSun,fxSunC,fxFog,fxGlow,fxCool; uniform sampler2D fxDepth;`;
 /** aerial perspective: distance haze that warms towards the sun and settles over the water at dawn */
 export const HAZE = `
-  vec3 haze(vec3 c,vec3 wp){ vec3 d=wp-cameraPosition; float l=length(d); d/=l; float mu=max(dot(d,fxSun),0.); float f=smoothstep(70.,420.,l); f=max(f,.20*(1.-exp(-l*.007)));
-    float low=exp(-max(wp.y,0.)*.35)*fxMist*(1.-exp(-l*.022)); f=1.-(1.-f)*(1.-low); vec3 a=mix(fxFog,fxGlow,min(1.,(.10+.90*pow(mu,5.))*pow(mu,1.5))*.75); return mix(c,a,f); }`;
-export const bindFX = (u) => Object.assign(u, { fxTime: FX.time, fxNight: FX.night, fxSun: FX.sunDir, fxSunC: FX.sunCol, fxFog: FX.fogCol, fxGlow: FX.glowCol, fxMist: FX.mist, fxDay: FX.day, fxDepth: FX.depth, fxBio: FX.bio });
+  vec3 haze(vec3 c,vec3 wp){ vec3 d=wp-cameraPosition; float l=length(d); d/=l; float mr=dot(d,fxSun),mu=max(mr,0.); float f=smoothstep(70.,420.,l); f=max(f,.20*(1.-exp(-l*.007)));
+    float low=exp(-max(wp.y,0.)*.35)*fxMist*(1.-exp(-l*.022)); f=1.-(1.-f)*(1.-low); vec3 a=mix(mix(fxFog,fxCool,smoothstep(.3,-.8,mr)),fxGlow,min(1.,(.10+.90*pow(mu,5.))*pow(mu,1.5))*.75); return mix(c,a,f); }`;
+export const bindFX = (u) => Object.assign(u, { fxTime: FX.time, fxNight: FX.night, fxSun: FX.sunDir, fxSunC: FX.sunCol, fxFog: FX.fogCol, fxGlow: FX.glowCol, fxCool: FX.coolCol, fxMist: FX.mist, fxDay: FX.day, fxDepth: FX.depth, fxBio: FX.bio });
 /** Soft shadows with contact hardening: crisp where things touch, wider with distance to the caster.
  *  light.shadow.radius carries the number of filter taps (quality setting). */
 export function softShadows() {

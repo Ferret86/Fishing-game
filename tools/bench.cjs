@@ -1,6 +1,6 @@
 // What a frame costs: draw calls, triangles, texture memory and time per frame from fixed views. OUT=<folder> also writes pictures.
 // Software rendering is slow in absolute terms, so compare runs on the same machine. V=town,pier picks views, T=0 skips the timing: node tools/play.cjs tools/bench.cjs
-const VIEWS = { town: [[2.5, 3.1, 17], [0, 2.6, -6], 16.4], pier: [[-1.2, 3.0, 9], [.4, 1.6, 26], 16.4], beach: [[-14, 3.2, 12], [-34, 1.2, -4], 11], cliff: [[8, 3.4, 26], [34, 5, 2], 9], sea: [[4, 4.2, 70], [40, 1, 110], 13], dusk: [[2.5, 3.1, 22], [-3, 2.6, -6], 19.6], night: [[1.5, 3.1, 20], [0, 3, -8], 22.5], home: [[14, 7, 58], [0, 4, 0], 17.8] };
+const VIEWS = { town: [[2.5, 3.1, 17], [0, 2.6, -6], 16.4], pier: [[-1.2, 3.0, 9], [.4, 1.6, 26], 16.4], beach: [[-14, 3.2, 12], [-34, 1.2, -4], 11], cliff: [[8, 3.4, 26], [34, 5, 2], 9], sea: [[4, 4.2, 70], [40, 1, 110], 13], dusk: [[2.5, 3.1, 22], [-3, 2.6, -6], 19.6], night: [[1.5, 3.1, 20], [0, 3, -8], 22.5], home: [[14, 7, 58], [0, 4, 0], 17.8], sunset: [[2, 3.4, 9], [-22, 4.6, 34], 18.7] };
 module.exports = async (p, shot) => {
   await p.evaluate(() => { document.querySelector('[data-a=go]').click(); step(.6, false); G.save.boats = ['row', 'skiff', 'clementine', 'cutter']; G.berths(); document.getElementById('hud').style.display = 'none'; G.me.o.position.set(.3, 1.21, 14); G.camera = () => {}; });
   const all = {}; for (const [n, [e, l, h]] of Object.entries(VIEWS)) { if (process.env.V && !process.env.V.split(',').includes(n)) continue;

@@ -10,7 +10,7 @@ const skin = (m, own) => {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade,uLight,uT; uniform vec3 uSea; varying float vB;').replace('#include <opaque_fragment>', `vec3 c0=outgoingLight*1.15; outgoingLight=mix(c0,uSea,.30)*uLight; diffuseColor.a*=uFade; #include <opaque_fragment>`.replace(' #include', '\n#include')); }; k.customProgramCacheKey = () => 'shoal'; return k; };
 const SW = { eel: [1, 1.8], squid: [.35, .7], puffer: [.6, .8], moonfish: [.7, .8], tuna: [.8, .8], swordfish: [.8, .8], flounder: [.3, 1.3], crab: [0, 1], octopus: [.2, .7], sunfish: [.4, .7], boxfish: [.4, .8], lumpfish: [.5, .8], johndory: [.6, .8], sturgeon: [.9, 1], sailfish: [.7, .8], mahi: [.9, .9] };
 export class Shoal {
-  constructor(G) { this.G = G; this.list = []; this.t = 0; this.root = new THREE.Group(); G.scene.add(this.root); }
+  constructor(G) { this.G = G; this.list = []; this.t = 0; this.root = new THREE.Group(); G.scene.add(this.root); G.world.water.hideInMirror.push(this.root); /* under water: nothing to reflect */ }
   /** open water, away from pier, people and hulls */
   free(x, z) { const G = this.G; if (G.world.ground(x, z) > -.75 || (Math.abs(x) < 1.9 && z > -1 && z < 26) || (Math.abs(x) < 4 && z > 21 && z < 26)) return false; for (const b of G.hulls()) if (this.inHull(b, x, z, .55)) return false; return true; }
   inHull(b, x, z, m) { const dx = x - b.o.position.x, dz = z - b.o.position.z, s = Math.sin(b.yaw), c = Math.cos(b.yaw); return Math.abs(dx * s + dz * c) < b.L / 2 + m && Math.abs(dx * c - dz * s) < b.spec.W / 2 + m; }
