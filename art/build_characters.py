@@ -209,7 +209,7 @@ def body(cfg):
             ws.append(W)
     fs=quads(len(P),16); mid=len(vs); vs.append(V((0,.012,.842 if cfg.get('heroine') else .817))); ws.append({'hips':1})
     long=cfg.get('trouser'); hem=[(.822,.0915,.011,.0880,.0985),(.803,.0915,.010,.0875,.0955)]
-    if cfg.get('skirt'): hem=[(.80,.095,.004,.10,.112),(.70,.104,0,.104,.112),(.60,.112,-.002,.106,.11)]
+    if cfg.get('skirt'): hem=[(.826,.0935,.009,.0950,.1050),(.796,.0940,.008,.0955,.1010),(.790,.0940,.008,.0890,.0950),(.808,.0935,.008,.0780,.0840)] # a short oilskin jacket with a turned-in hem: it stays tidy when she sits
     hs_=.011
     if cfg.get('heroine'): hem=[(.850,.0975,.010,.0885,.1000),(.834,.0985,.008,.0890,.0975)]; hs_=.021
     LL=[]
