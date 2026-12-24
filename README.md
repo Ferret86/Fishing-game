@@ -39,7 +39,7 @@ Auf Touchgeräten erscheinen eigene Knöpfe.
 
 ## Fische, Boote, Harpune
 
-- 32 Fänge. Jeder ist ein Einzelstück: Länge, Gewicht, Körperform, Farbe, Zeichnung und Narben hängen davon ab, wie alt und wie gut genährt er ist. Große bringen mehr Geld.
+- 50 Fänge. Jeder ist ein Einzelstück: Länge, Gewicht, Körperform, Farbe, Zeichnung und Narben hängen davon ab, wie alt und wie gut genährt er ist. Große bringen mehr Geld.
 - Fünf Boote bei Bruno: Ruderboot (65 Münzen, etwa nach vier Fängen), Segeljolle (320), Clementine (950), Fischkutter (2800), Traumschiff Aurora (7500). Jedes kommt weiter hinaus, die letzten beiden bis in die offene See mit eigenen Arten.
 - Die Harpune (420) trifft Fische, die man im Wasser sieht. Sie braucht keinen Köder.
 
@@ -54,7 +54,7 @@ Im Menü „Gemeinsam spielen“ wählt man einen Namen und eine Bucht. Wer dies
 ## Aufbau
 
 - `art/` Python-Skripte, die alle Modelle in Blender (`bpy`) bauen und alle Texturen malen. Bearbeitbare Quellen liegen in `art/blend/`.
-  `build_fish.py` baut die 32 Fänge mit dem Werkzeug aus `lib/fish.py`: ein Körper aus Längsstreifen, Flossen mit einzelnen Strahlen, Augen mit Lidern, Maul mit beweglichem Kiefer. Vorschau aller Arten: `npm run dev`, dann `/viewfish.html`.
+  `build_fish.py` baut die 50 Fänge mit dem Werkzeug aus `lib/fish.py`: ein Körper aus Längsstreifen, Flossen mit einzelnen Strahlen, Augen mit Lidern, Maul mit beweglichem Kiefer. Vorschau aller Arten: `npm run dev`, dann `/viewfish.html`.
 - `public/assets/` exportierte GLB-Dateien.
 - `src/render/PaintedMaterial.js` das wiederverwendbare Material: gemalte Farbe × Tönung, weiches Licht, matt. Keine Konturen, keine Toon-Stufen, kein Bloom.
   Je Oberfläche (`kind`) kommen dazu: Texture Splatting am Boden, Farbwechsel je Ziegel/Brett/Stein, Moos, Putzschäden, nasse Uferzone, Lichtreflexe vom Wasser, Räume hinter den Fenstern (Interior Mapping).

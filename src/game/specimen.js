@@ -22,7 +22,7 @@ export function words(o) {
   if (o.k === 'boot') return []; const w = [o.q < .13 ? t('youngster', 'Jungtier') : o.q < .28 ? t('small', 'klein') : o.q < .58 ? t('fully grown', 'ausgewachsen') : o.q < .8 ? t('a big one', 'stattlich') : t('trophy size', 'kapital')]; if (o.c < -.5) w.push(t('lean', 'schlank')); if (o.c > .5) w.push(o.c > .85 ? t('round as a barrel', 'kugelrund') : t('well fed', 'wohlgenährt')); if (o.m) w.push(t(...MORPHS[o.m])); return w;
 }
 // --- looks ---------------------------------------------------------------------------------------------------------
-const SOFT = { boot: 0, johndory: .5, lumpfish: .5, bream: .7, moonfish: .6, coelacanth: .7, parrotfish: .8, puffer: .4, crab: .25, octopus: .45, squid: .55, boxfish: .6, hammerhead: .7, swordfish: .8, sailfish: .8, sunfish: .7 }, _p = new V();
+const SOFT = { boot: 0, johndory: .5, lumpfish: .5, bream: .7, moonfish: .6, coelacanth: .7, parrotfish: .8, puffer: .4, crab: .25, octopus: .45, squid: .55, boxfish: .6, hammerhead: .7, swordfish: .8, sailfish: .8, sunfish: .7, goby: .7, ray: .5, lobster: .25, cuttlefish: .5, lionfish: .6, moray: .8, triggerfish: .6, monkfish: .5, blueshark: .8, viperfish: .7, nautilus: 0, oarfish: .4 }, _p = new V();
 /** Growing up in fish: the young are slender with a big head; with age back and belly fill out, the fins grow and the head looks small.
  *  p: point of the model (nose at z = 0, tail towards -z, back up); the same map moves skin, mouth, tail root and belly line. */
 export const grow = (o) => { const e = SOFT[o.k] ?? 1, a = (o.q - .4) * (o.q < .4 ? 1.7 : 1.1) * e, c = o.c * e; return (p) => {

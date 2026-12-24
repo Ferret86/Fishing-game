@@ -1,14 +1,15 @@
+import { FLAT } from './tackle.js';
 import * as THREE from 'three'; import { FISH } from './data.js'; import { specimen, discard } from './specimen.js'; import { angDiff } from './actor.js';
 const V = THREE.Vector3, { clamp, damp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a);
 /** Fish you can see: a handful of real specimens swimming just under the surface around you, drawn flattened and tinted by the water so that kind and size can be told from above.
  *  They keep away from people, hulls and shallows, and what the harpoon hits is exactly the one that was seen. */
 const U = { light: { value: 1 }, tint: { value: new THREE.Color('#1d6f7c') }, time: { value: 0 } };
 const skin = (m, own) => {
-  const k = new THREE.MeshBasicMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); k.onBeforeCompile = (s) => {
+  const k = new THREE.MeshBasicMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, transparent: true, depthWrite: true, toneMapped: false, side: THREE.DoubleSide }); k.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, own, { uLight: U.light, uSea: U.tint, uT: U.time }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSwim; uniform vec2 uBody; varying float vB;').replace('#include <begin_vertex>', `#include <begin_vertex>
       { float u=clamp((uBody.x-position.z)/uBody.y,0.,1.); vB=u; float d=uBody.y*uSwim.y*uSwim.z*(.18+u*u)*sin(uSwim.x-u*4.2*uSwim.w)*.30; transformed.x+=d; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade,uLight,uT; uniform vec3 uSea; varying float vB;').replace('#include <opaque_fragment>', `vec3 c0=outgoingLight*1.15; outgoingLight=mix(c0,uSea,.30)*uLight; diffuseColor.a*=uFade; #include <opaque_fragment>`.replace(' #include', '\n#include')); }; k.customProgramCacheKey = () => 'shoal'; return k; };
-const SW = { eel: [1, 1.8], squid: [.35, .7], puffer: [.6, .8], moonfish: [.7, .8], tuna: [.8, .8], swordfish: [.8, .8], flounder: [.3, 1.3], crab: [0, 1], octopus: [.2, .7], sunfish: [.4, .7], boxfish: [.4, .8], lumpfish: [.5, .8], johndory: [.6, .8], sturgeon: [.9, 1], sailfish: [.7, .8], mahi: [.9, .9] };
+const SW = { eel: [1, 1.8], squid: [.35, .7], puffer: [.6, .8], moonfish: [.7, .8], tuna: [.8, .8], swordfish: [.8, .8], flounder: [.3, 1.3], crab: [0, 1], octopus: [.2, .7], sunfish: [.4, .7], boxfish: [.4, .8], lumpfish: [.5, .8], johndory: [.6, .8], sturgeon: [.9, 1], sailfish: [.7, .8], mahi: [.9, .9], ray: [.2, .7], lobster: [0, 1], cuttlefish: [.1, .6], lionfish: [.5, .8], moray: [1, 1.7], triggerfish: [.45, .7], grouper: [.6, .8], halibut: [.3, 1.2], monkfish: [.6, .8], viperfish: [.9, 1.3], nautilus: [0, 1], oarfish: [.5, 2] };
 export class Shoal {
   constructor(G) { this.G = G; this.list = []; this.t = 0; this.root = new THREE.Group(); G.scene.add(this.root); G.world.water.hideInMirror.push(this.root); /* under water: nothing to reflect */ }
   /** open water, away from pier, people and hulls */
@@ -21,7 +22,7 @@ export class Shoal {
   }
   add(ind, x, z, yaw, lead = {}) {
     const G = this.G, g = G.fishing.model(ind), c = g.children[0], o = new THREE.Group(), [amp, wv] = SW[ind.k] || [1, 1], own = { uSwim: { value: new THREE.Vector4(rnd(0, 6), .55, amp, wv) }, uBody: { value: new THREE.Vector2(c.userData.c.z + c.userData.L / 2, c.userData.L) }, uFade: { value: 0 } }; c.traverse((m) => { if (!m.isMesh) return; const old = m.material; m.material = skin(old, own); if (m.userData.mine) old.dispose(); m.userData.mine = 1; m.castShadow = m.receiveShadow = false; m.renderOrder = 5; });
-    g.rotation.z = c.name === 'flounder' ? 0 : (Math.random() < .5 ? -1 : 1) * .95; o.add(g); o.scale.set(1.2, .17, 1.2); o.position.set(x, .135, z); o.rotation.y = yaw; this.root.add(o); const L = c.userData.L * g.scale.x * 1.2, f = FISH[ind.k]; const F = { ind, o, g, own, yaw, want: yaw, L, v: 0, v0: .26 + .55 * f.str + rnd(0, .15), t: rnd(1, 4), life: rnd(22, 50), scare: 0, op: rnd(.72, .88), lead }; this.list.push(F); return F;
+    g.rotation.z = FLAT(g) || ind.k === 'monkfish' ? 0 : (Math.random() < .5 ? -1 : 1) * .95; o.add(g); o.scale.set(1.2, .17, 1.2); o.position.set(x, .135, z); o.rotation.y = yaw; this.root.add(o); const L = c.userData.L * g.scale.x * 1.2, f = FISH[ind.k]; const F = { ind, o, g, own, yaw, want: yaw, L, v: 0, v0: .26 + .55 * f.str + rnd(0, .15), t: rnd(1, 4), life: rnd(22, 50), scare: 0, op: rnd(.72, .88), lead }; this.list.push(F); return F;
   }
   /** something fell into the water or came too close */
   spook(x, z, r = 3.2) { for (const f of this.list) { const d = Math.hypot(f.o.position.x - x, f.o.position.z - z); if (d < r) { f.want = Math.atan2(f.o.position.x - x, f.o.position.z - z) + rnd(-.5, .5); f.scare = 1.6; } } }

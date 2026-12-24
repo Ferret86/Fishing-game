@@ -44,7 +44,7 @@ class Fish:
         """keys (y, back, keel, mouth/lateral line, half width); mouth (corner y, opening, lower jaw length); gill (edge y, bulge, plate height)"""
         K=np.asarray(keys,float); s.top,s.bot,s.mid,s.wid=[Pchip(K[:,0],K[:,i]) for i in (1,2,3,4)]; s.e=e; s.y0=K[0,0]; s.ym,s.gap,s.kl=mouth; s.yg,s.gb,s.gk=gill; s.yend=K[-1,0]; s.over=over
         def ring(y,rows,plate=True,shift=0.):
-            t,b,m,w=float(s.top(y)),float(s.bot(y)),float(s.mid(y)),float(s.wid(y)); fr=max(0,(s.ym-y)/max(1e-6,s.ym-s.y0)); ml=m-s.gap*fr; P=[]; full=[]
+            t,b,m,w=float(s.top(y)),float(s.bot(y)),float(s.mid(y)),float(s.wid(y)); fr=max(0,(s.ym-y)/max(1e-6,s.ym-s.y0)); ml=m-s.gap*fr; b=min(b,ml-.10*w-.004) if fr>0 else b; full=[]
             for k in range(8):
                 a=ANG[k]; sn=math.sin(a); up=k<=MID and rows[0]==0; x=w*max(0,sn)**(e[0] if k<=MID else e[1]); base=m if up else ml; z=base+((t-base) if k<=MID else (b-base)*-1)*math.cos(a)
                 q=s.gb*max(0,sn)**1.3*math.exp(-((y-s.yg)/.055)**2)+s.over*max(0,sn)**1.6*ss(s.yend-.05,s.yend,y); r=s.gk*ss(s.yg-.13,s.yg,y)*max(0,sn)**.7 if plate and y<=s.yg+1e-6 else 0
@@ -61,7 +61,7 @@ class Fish:
         if fr and s.ym>s.y0:
             U=[ring(y,up) for y in fr+[s.ym]]; D=[ring(y,lo) for y in fr+[s.ym]]; skin(U); skin(D)
             for R,part,sg in ((U,0,1),(D,1,-1)):   # blunt front, palate and floor of the mouth, lips
-                P,Q,A,G=R[0]; A=A*1.; A[:,0]=A[:,0]*.15+.85 if sg>0 else A[:,0]; c=P.mean(0)*[0,1,1]+[0,-.35*P[:,0].max(),0]; n=len(P); s.patch(np.r_[P,[c]],[(i,i+1,n) for i in range(n-1)],np.r_[Q,[Q.mean(0)-[.012,0]]],np.r_[A,[A.mean(0)]],'body',lambda q:np.array([0,-1,0]),sm=sm,rig=np.r_[G,[G[0]]])
+                P,Q,A,G=R[0]; A=A*1.; A[:,0]=A[:,0]*.15+.85 if sg>0 else A[:,0]; c=P.mean(0)*[0,1,1]+[0,-.35*P[:,0].max(),0]; n=len(P); g_=-1 if sg>0 else 0; c2=np.array([0,c[1],P[g_][2]]); h=(P[:,2]-c[2])*sg; j=int(np.flatnonzero(h>=0)[g_]); near=lambda i:i>=j if sg>0 else i<j; s.patch(np.r_[P,[c,c2]],[(i,i+1,n+1 if near(i) else n) for i in range(n-1)]+[(j,n,n+1)],np.r_[Q,[Q.mean(0)-[.012,0],Q[g_]-[.014,0]]],np.r_[A,[A.mean(0),A[g_]]],'body',lambda q:np.array([0,-1,0]),sm=sm,rig=np.r_[G,[G[0],G[0]]])
                 E=np.array([r[0][-1 if part==0 else 0] for r in R]); g=np.array([r[3][0] for r in R]); m=E*[0,1,1]; N=len(E); s.patch(np.r_[E,m],[(i,i+1,N+i+1,N+i) for i in range(N-1)]+([(0,N,N)] if 0 else []),np.r_[E[:,:2],m[:,:2]]*.25,np.zeros((2*N,3)),'gums',lambda q,sg=sg:np.array([0,0,-sg]),sm=0,rig=np.r_[g,g])
                 f=np.array([[0,E[0][1]-.35*E[0][0],E[0][2]]]); path=np.r_[f,E]; path[:,2]+=sg*lip*.55; path[-1,2]-=sg*lip*.5; rr=lip*np.r_[1.1,np.linspace(1.08,.55,len(E))]; s.tube(path,rr,5,'lips',mirror=True,rig=np.r_[[g[0]],g],half=True)
         R=[ring(y,full) for y in bk if y<s.yg-1e-6]+[ring(s.yg,full)]; skin(R); B=[ring(s.yg,full,False,.014)]+[ring(y,full,True,.014) for y in bk if y>s.yg+1e-6]
@@ -133,18 +133,18 @@ class Fish:
     def cone(s,p,d,r,h,n=4,part='spike',mirror=True,sm=.1,rig=None,mat='fish',turn=0.):
         p=np.asarray(p,float); d=unit(d); a=unit(np.cross(d,[0,0,1]) if abs(d[2])<.9 else np.cross(d,[0,1,0])); b=np.cross(d,a); P=[p+(a*math.cos(t)+b*math.sin(t))*r for t in np.arange(n)*2*math.pi/n+turn]+[p+d*h]; Q=[(.5*r*math.cos(t),.5*r*math.sin(t)) for t in np.arange(n)*2*math.pi/n]+[(0,0)]
         s.patch(P,[(i,(i+1)%n,n) for i in range(n)],np.array(Q),[(0,0,p[1])]*n+[(1,0,p[1])],part,lambda c:c-p,g=part+str(len(s.F)),sm=sm,mirror=mirror,rig=None if rig is None else [rig]*(n+1),mat=mat)
-    def ball(s,c,r,n=8,part='ball',mirror=False,mat='fish',sq=(1,1,1),sm=.5,rows=4):
+    def ball(s,c,r,n=8,part='ball',mirror=False,mat='fish',sq=(1,1,1),sm=.5,rows=4,chart=None):
         c=np.asarray(c,float); P=[]; Q=[]
         for i in range(rows+1):
             for k in range(n+1): a=math.pi*i/rows; t=2*math.pi*k/n; P.append(c+np.array([math.sin(a)*math.cos(t),math.sin(a)*math.sin(t),math.cos(a)])*r*sq); Q.append((r*3*k/n,r*2*i/rows))
-        m=n+1; s.patch(P,[(i*m+k,i*m+k+1,(i+1)*m+k+1,(i+1)*m+k) for i in range(rows) for k in range(n)],Q,[(q[0],q[1],c[1]) for q in Q],part,lambda q:q-c,g=part+str(len(s.F)),sm=sm,mirror=mirror,mat=mat)
+        m=n+1; s.patch(P,[(i*m+k,i*m+k+1,(i+1)*m+k+1,(i+1)*m+k) for i in range(rows) for k in range(n)],Q,[(q[0],q[1],c[1]) for q in Q],part,lambda q:q-c,chart=chart,g=part+str(len(s.F)),sm=sm,mirror=mirror,mat=mat)
     def grip(s,mouth=None,keel=None,root=None):
         """what the game has to know to hook and hold it: mouth (y, z), height of the keel along the body, root of the tail (y, z, r)"""
         q=[min(max(y,s.y0),s.yend) for y in np.linspace(0,1,21)] if hasattr(s,'yend') else []; e=getattr(s,'yend',0)-.03
         return dict(mouth=mouth or [s.ym*.35,float(s.mid(s.y0))],keel=keel or [float(s.bot(y)) for y in q],root=root or [e,(float(s.top(e))+float(s.bot(e)))/2,(float(s.top(e))-float(s.bot(e)))/2])
     # ---------------------------------------------------------------- painting
-    def lay(s):
-        """find room for every flat piece inside the fish's own cell of the paint sheet"""
+    def lay(s,dens=None):
+        """find room for every flat piece on the fish's own palette; dens: no more texels per body length than this"""
         B={}
         for f in s.F:
             q=f['q']; b=B.setdefault(f['chart'],[1e9,1e9,-1e9,-1e9]); b[0]=min(b[0],q[:,0].min()); b[1]=min(b[1],q[:,1].min()); b[2]=max(b[2],q[:,0].max()); b[3]=max(b[3],q[:,1].max())
@@ -172,11 +172,11 @@ class Fish:
         lo,hi=50.,4000.
         for _ in range(18):
             m=(lo+hi)/2; lo,hi=(m,hi) if fit(m) else (lo,m)
-        s.k=lo; s.pos=fit(lo); s.box=B
+        s.k=lo=min(lo,dens or lo); s.pos=fit(lo); s.box=B; s.rect={c:(int(x-pad),int(y-pad),*[math.ceil(q)+2*pad+1 for q in ((h,w) if rot else (w,h))]) for c,(x,y,rot) in s.pos.items() for w,h in [[max(2,(B[c][2+i]-B[c][i])*lo*s.dens.get(c,1)) for i in (0,1)]]}
         for f in s.F:
             b=B[f['chart']]; k=lo*s.dens.get(f['chart'],1); x,y,rot=s.pos[f['chart']]; q=(f['q']-[b[0],b[1]])*k; q[:,1]=(b[3]-b[1])*k-q[:,1]; f['p']=np.c_[x+(q[:,1] if rot else q[:,0]),y+(q[:,0] if rot else q[:,1])]
-    def bake(s):
-        s.lay(); W,H=CELL[0]*SS,CELL[1]*SS; X=np.zeros((H,W,10),np.float32); ID=np.full((H,W),-1,np.int32); V=np.asarray(s.V)
+    def bake(s,dens=None):
+        s.lay(dens); W,H=CELL[0]*SS,CELL[1]*SS; X=np.zeros((H,W,10),np.float32); ID=np.full((H,W),-1,np.int32); V=np.asarray(s.V)
         for n,f in enumerate(s.F):
             if f['dup']: continue
             p=f['p']*SS; P=V[f['v']]; at=np.c_[P,f['a'],np.repeat([f['n']],len(p),0),np.full(len(p),hsh(n,3.7))]
@@ -191,6 +191,29 @@ class Fish:
             if m.any(): im[m]=np.clip(s.paint[pt](View(X[m])),0,255)
         idx=distance_transform_edt(~hit,return_distances=False,return_indices=True); im=im[idx[0],idx[1]]
         return im.reshape(H//SS,SS,W//SS,SS,3).mean((1,3))
+def mosaic(R,W):
+    """lay the pieces of all fish out on one sheet of width W, biggest first, along the lowest edge that is left; R (w, h) → places, height"""
+    sky=[(0,0,W)]; pos=[None]*len(R)
+    for i in sorted(range(len(R)),key=lambda i:(-max(R[i]),-min(R[i]))):
+        best=None
+        for rot in (0,1):
+            w,h=R[i][::-1] if rot else R[i]
+            for a,(x,_,_) in enumerate(sky):
+                if x+w>W: break
+                y=0; waste=0; b=a
+                while b<len(sky) and sky[b][0]<x+w: y=max(y,sky[b][1]); b+=1
+                for q in sky[a:b]: waste+=(y-q[1])*(min(x+w,q[0]+q[2])-q[0])
+                k=(y+h+waste/w*1.5,y)
+                if best is None or k<best[0]: best=(k,x,y,w,h,rot)
+        _,x,y,w,h,rot=best; pos[i]=(x,y,rot); new=[]
+        for a,b,c in sky:
+            if a<x: new.append((a,b,min(c,x-a)))
+            if a+c>x+w: new.append((max(a,x+w),b,a+c-max(a,x+w)))
+        new=sorted(new+[(x,y+h,w)]); sky=[]
+        for q in new:
+            if sky and sky[-1][1]==q[1]: sky[-1]=(sky[-1][0],q[1],sky[-1][2]+q[2])
+            else: sky.append(q)
+    return pos,max(b for _,b,_ in sky)
 class View:
     """what the brush sees: place in space, painter's coordinates, the way the plane faces"""
     def __init__(s,X): s.x,s.y,s.z,s.a,s.b,s.c,s.nx,s.ny,s.nz,s.h=[X[:,i].astype(float) for i in range(10)]

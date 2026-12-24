@@ -9,7 +9,7 @@
     "preview": "vite preview --port 5198 --strictPort",
     "desktop": "vite build && electron . --windowed",
     "test": "node tools/play.cjs tools/playthrough.cjs",
-    "test:more": "node tools/relaycheck.cjs && node tools/play.cjs tools/harbor.cjs && node tools/together.cjs",
+    "test:more": "node tools/relaycheck.cjs && node tools/play.cjs tools/harbor.cjs && node tools/play.cjs tools/waters.cjs && node tools/play.cjs tools/gait.cjs && node tools/together.cjs",
     "pack:win": "vite build && electron-builder --win dir",
     "pack:linux": "vite build && electron-builder --linux dir",
     "pack:mac": "vite build && electron-builder --mac dir",

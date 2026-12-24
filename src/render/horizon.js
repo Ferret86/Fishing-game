@@ -1,6 +1,6 @@
-import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'; import { PaintedMaterial } from './PaintedMaterial.js'; import { NOISE } from './fx.js';
+import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'; import { PaintedMaterial } from './PaintedMaterial.js';
 /** Everything far away, each in a single draw call: the clouds, and the woods, rocks and cottages on the islands. */
-const V = THREE.Vector3, C = THREE.Color, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const V = THREE.Vector3, C = THREE.Color, clamp = THREE.MathUtils.clamp;
 const rng = (sd) => () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 /** Fair-weather clouds: flat underneath, heaped on top. Light and shade come from where the sun really stands. su: uniforms of the sky */
 export function clouds(scene, su) {
@@ -35,4 +35,3 @@ export function woods(scene, harbor, isles) {
   for (const [i, u, v, wall] of [[2, -.30, -.52, [.62, .55, .44]], [4, -.45, -.30, [.55, .24, .16]], [1, .22, -.45, [.60, .56, .48]]]) { const [ix, iz, w, d] = isles[i], x = ix + u * w, z = iz + v * d, y = height(x, z); if (y < 1.4) continue; const box = paint(new THREE.BoxGeometry(5.4, 3.2, 3.8).translate(0, 1.3, 0), new C(...wall).multiplyScalar(.8), new C(...wall), 0, 3), roof = new THREE.CylinderGeometry(2.75, 2.75, 6.0, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 2 * 0).rotateY(Math.PI / 2); roof.scale(1, .72, 1).translate(0, 3.85, 0); put(box, x, y, z, 1, .25); put(paint(roof, new C(.36, .085, .045), new C(.50, .15, .075), 3, 6), x, y, z, 1, .25); put(paint(new THREE.BoxGeometry(.7, 1.6, .7).translate(1.6, 5.3, 0), new C(.35, .30, .28), new C(.45, .40, .36), 4, 6), x, y, z, 1, .25); put(paint(new THREE.BoxGeometry(1, 1.9, .1).translate(-.9, .85, -1.93), new C(.06, .16, .18), new C(.08, .22, .24), 0, 2), x, y, z, 1, .25); }
   const o = new THREE.Mesh(mergeGeometries(gs), new PaintedMaterial({ vertexColors: true, wrap: .3 })); o.name = 'woods'; o.matrixAutoUpdate = false; scene.add(o); return o;
 }
-void lerp; void NOISE;
