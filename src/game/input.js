@@ -2,8 +2,8 @@
 export class Input {
   constructor(el, save) {
     this.el = el; this.save = save; this.keys = new Set(); this.pressed = new Set(); this.look = [0, 0]; this.stick = [0, 0]; this.touch = false; this.pad = false; this.locked = false; this.act = false; this.wheel = 0; this.enabled = false; this.padPrev = [];
-    const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'act', KeyE: 'use', Enter: 'use', ShiftLeft: 'run', ShiftRight: 'run', KeyJ: 'journal', KeyB: 'journal', KeyF: 'fish', Escape: 'menu', KeyQ: 'cancel', KeyH: 'hide' };
-    addEventListener('keydown', (e) => { const k = map[e.code]; if (!k) return; if (this.enabled && /Arrow|Space/.test(e.code)) e.preventDefault(); if (!e.repeat) this.pressed.add(k); this.keys.add(k); this.pad = this.touch = false; });
+    const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'act', KeyE: 'use', Enter: 'use', ShiftLeft: 'run', ShiftRight: 'run', KeyJ: 'journal', KeyB: 'journal', KeyF: 'fish', Escape: 'menu', KeyQ: 'cancel', KeyH: 'hide', KeyG: 'wave' };
+    addEventListener('keydown', (e) => { const k = map[e.code]; if (!k || (e.target.type === 'text' && !/Escape|ArrowUp|ArrowDown/.test(e.code))) return; if (this.enabled && /Arrow|Space/.test(e.code)) e.preventDefault(); if (!e.repeat) this.pressed.add(k); this.keys.add(k); this.pad = this.touch = false; });
     addEventListener('keyup', (e) => this.keys.delete(map[e.code])); addEventListener('blur', () => { this.keys.clear(); this.act = false; });
     el.addEventListener('mousedown', (e) => { if (this.touch || !this.enabled) return; if (e.button === 0) { if (!this.locked) { this.lock(); if (!this.noLock) return; } this.act = true; this.pressed.add('act'); } if (e.button === 2) { this.drag = true; if (this.locked) this.pressed.add('cancel'); } });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.act = false; else this.drag = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault());

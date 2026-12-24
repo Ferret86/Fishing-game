@@ -7,7 +7,7 @@ export class Water {
     this.rt = new THREE.WebGLRenderTarget(size, size, { samples: 0 }); this.rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
     this.cam = new THREE.PerspectiveCamera(); this.mat4 = new THREE.Matrix4(); this.plane = new THREE.Plane(); this.frame = 0;
     depthTex.colorSpace = THREE.NoColorSpace; depthTex.minFilter = depthTex.magFilter = THREE.LinearFilter;
-    this.u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, deep: { value: new THREE.Color('#1f6f80') }, mid: { value: new THREE.Color('#349aa0') }, shal: { value: new THREE.Color('#7fd0bd') }, light: { value: 1 }, sky: { value: new THREE.Color('#a9cfe0') }, refl: { value: 1 }, rip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, wake: { value: new THREE.Vector4(0, 0, 0, 0) } }]);
+    this.u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, deep: { value: new THREE.Color('#1f6f80') }, mid: { value: new THREE.Color('#349aa0') }, shal: { value: new THREE.Color('#7fd0bd') }, light: { value: 1 }, sky: { value: new THREE.Color('#a9cfe0') }, refl: { value: 1 }, rip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, wake: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, hullS: { value: Array.from({ length: 4 }, () => new THREE.Vector2(.55, 1.5)) } }]);
     this.u.depth = { value: depthTex }; this.u.mirror = { value: this.rt.texture }; this.u.pm = { value: this.mat4 }; bindFX(this.u); this.u.sandT = { value: null };
     const mat = new THREE.ShaderMaterial({ uniforms: this.u, fog: true, toneMapped: false,
       vertexShader: `varying vec3 w; varying vec4 m; uniform mat4 pm; uniform float t;
@@ -16,7 +16,7 @@ export class Water {
         void main(){ vec4 p=modelMatrix*vec4(position,1.); float d=1.-smoothstep(20.,90.,distance(p.xz,cameraPosition.xz)); p.y+=d*.055*(sin(p.x*.5+t*.9)+sin(p.z*.42-t*.7)); w=p.xyz; m=pm*vec4(p.x,0.,p.z,1.); vec4 mvPosition=viewMatrix*p; gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
         }`,
-      fragmentShader: `varying vec3 w; varying vec4 m; uniform sampler2D mirror,depth; uniform float t,light,refl; uniform vec3 sun,sunDir,deep,mid,shal,sky; uniform vec4 rip[6]; uniform vec4 wake; uniform sampler2D sandT;
+      fragmentShader: `varying vec3 w; varying vec4 m; uniform sampler2D mirror,depth; uniform float t,light,refl; uniform vec3 sun,sunDir,deep,mid,shal,sky; uniform vec4 rip[6]; uniform vec4 wake[4]; uniform vec2 hullS[4]; uniform sampler2D sandT;
         #include <common>
         ${FXU}${NOISE}${HAZE}
         #define n2 vn
@@ -26,8 +26,8 @@ export class Water {
           // broad brush-like ripples, stretched sideways
           vec2 q=p*vec2(.30,.62); vec2 wa=vec2(n2(q*.8+t*.12),n2(q*.8-t*.10+7.)); float a=n2(q+wa*1.5+vec2(t*.16,t*.05)), b=n2(q*2.1-wa*1.2-vec2(t*.10,-t*.13)+3.);
           float r=a*.65+b*.35; float ring=0.; for(int i=0;i<6;i++){ float age=t-rip[i].z; if(age>0.&&age<3.){ float d=distance(p,rip[i].xy); float R=age*1.15*rip[i].w; ring+=smoothstep(.13,.0,abs(d-R))*(1.-age/3.)+smoothstep(.10,.0,abs(d-R*.55))*(1.-age/3.)*.7; } }
-          vec2 duv=vec2((w.x+62.)/124.,(w.z+16.)/62.); float dz=(1.-duv.y); vec2 uv=vec2(duv.x,dz); float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
-          float bed=mix(-6.,texture2D(depth,vec2(duv.x,duv.y)).r*255./20.-8.,inside); float dep=max(0.,-bed);
+          vec2 duv=vec2((w.x+62.)/124.,(w.z+16.)/62.); float dz=(1.-duv.y); vec2 uv=vec2(duv.x,dz); float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.),rim=smoothstep(0.,.10,uv.x)*smoothstep(1.,.90,uv.x)*max(smoothstep(0.,.16,uv.y),step(uv.y,-1.));
+          float bed=mix(-6.,texture2D(depth,vec2(duv.x,duv.y)).r*255./20.-8.,inside*mix(smoothstep(-3.6,-2.2,texture2D(depth,vec2(duv.x,duv.y)).r*255./20.-8.),1.,rim)); float dep=max(0.,-bed);
           vec3 col=mix(shal,mid,smoothstep(.05,1.7,dep)); col=mix(col,deep,smoothstep(1.6,6.5,dep));
           // look through the surface: refract the view ray to the seabed and paint sand, pebbles and seagrass there
           float clear=(1.-smoothstep(1.2,4.6,dep))*(1.-smoothstep(22.,55.,dist)); if(clear>.01){ vec2 bent=(vec2(a,b)-.5)*.35*min(dep,1.5); vec2 q=p-V.xz/(V.y+.55)*dep*.62+bent; float d2=max(.02,min(-bedAt(q),dep*1.6+.3)); q=p-V.xz/(V.y+.55)*d2*.62+bent;
@@ -45,7 +45,7 @@ export class Water {
           float line2=smoothstep(.07,.0,abs(dep-.55-.16*sin(t*.55+p.x*.35+f*2.)))*smoothstep(.40,.65,f)*inside; foam=max(foam,line2*.65);
           float quay=smoothstep(.55,.0,abs(w.z-.05))*step(abs(w.x),15.6); foam=max(foam,smoothstep(.72,.86,quay*.55+f*.6));
           vec2 pr=vec2(abs(w.x)-1.47,mod(w.z-1.2+1.65,3.3)-1.65); float post=length(pr)-.22; if(w.z>-.5&&w.z<21.8) foam=max(foam,smoothstep(.16,.05,post+f*.10));
-          if(wake.w>.01){ vec2 d=p-wake.xy; float c=cos(wake.z),s=sin(wake.z); vec2 k=vec2(d.x*c-d.y*s,d.x*s+d.y*c); float z=-k.y-1.5; float v=abs(abs(k.x)-.55-z*.24); if(z>0.&&z<13.) foam=max(foam,smoothstep(.60,.72,(smoothstep(.40+z*.03,.0,v)+smoothstep(.9,.0,abs(k.x))*.5*(1.-z/7.))*wake.w*(1.-z/13.)*.8+f*.35)); }
+          for(int i=0;i<4;i++) if(wake[i].w>.01){ vec2 d=p-wake[i].xy; float c=cos(wake[i].z),s=sin(wake[i].z),hb=hullS[i].x,zl=8.+hb*9.; vec2 k=vec2(d.x*c-d.y*s,d.x*s+d.y*c); float z=-k.y-hullS[i].y; float v=abs(abs(k.x)-hb-z*.24); if(z>0.&&z<zl) foam=max(foam,smoothstep(.60,.72,(smoothstep(.40+z*.03,.0,v)+smoothstep(hb+.35,.0,abs(k.x))*.5*(1.-z/(zl*.54)))*wake[i].w*(1.-z/zl)*.8+f*.35)); }
           col=mix(col,vec3(.93,.98,.95)*light,clamp(foam+ring*.75,0.,1.)*.88);
           // bioluminescence: plankton lights up wherever the water is stirred
           if(fxBio>.01&&dist<70.){ vec2 bi=floor(p*5.),bf=fract(p*5.)-.5; float bh=h21(bi); float tw=pow(max(0.,sin(t*(.7+bh*1.6)+bh*40.)),6.); float dotg=smoothstep(.20,.02,length(bf-(vec2(fract(bh*13.),fract(bh*29.))-.5)*.6))*step(.80,bh)*tw*smoothstep(.42,.7,n2(p*.22+t*.02)); float crest=smoothstep(.55,.66,r)*smoothstep(.74,.66,r)*smoothstep(.45,.75,n2(p*.16-t*.015)); float stir=clamp(foam*.9+ring*1.1,0.,1.6); vec3 glow=vec3(.05,.62,.78)*(crest*.30+stir*.85)+vec3(.35,1.,.92)*dotg*1.1; col=mix(col,col*.72,min(stir,1.)*fxBio*.6)+glow*fxBio*(1.-smoothstep(35.,70.,dist)); }
@@ -55,7 +55,8 @@ export class Water {
     const g = new THREE.PlaneGeometry(130, 90, 90, 62).rotateX(-Math.PI / 2); g.translate(0, 0, 25);
     this.mesh = new THREE.Mesh(g, mat);
     const far = new THREE.Shape([new THREE.Vector2(-900, -900), new THREE.Vector2(900, -900), new THREE.Vector2(900, 900), new THREE.Vector2(-900, 900)]); far.holes.push(new THREE.Path([new THREE.Vector2(-65, -70), new THREE.Vector2(65, -70), new THREE.Vector2(65, 20), new THREE.Vector2(-65, 20)]));
-    const fg = new THREE.ShapeGeometry(far).rotateX(-Math.PI / 2); this.far = new THREE.Mesh(fg, mat); this.group = new THREE.Group(); this.group.add(this.mesh, this.far); this.ri = 0;
+    const fg = new THREE.ShapeGeometry(far).rotateX(-Math.PI / 2); this.far = new THREE.Mesh(fg, mat); this.group = new THREE.Group(); this.group.add(this.mesh, this.far); this.mesh.renderOrder = this.far.renderOrder = 2; // after the lids of open boats
+    this.ri = 0;
   }
   ripple(x, z, s = 1) { this.u.rip.value[this.ri++ % 6].set(x, z, this.u.t.value, s); }
   height(x, z) { const t = this.u.t.value; return .055 * (Math.sin(x * .5 + t * .9) + Math.sin(z * .42 - t * .7)); }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Tangerine Bay</title>
-<meta name="claude:search" content="A playable 3D fishing game in a small hand-painted low-poly harbor town. Walk the pier, cast, reel in 16 kinds of fish, help the villagers, sell the catch and drive a little boat into the bay. Cosy third-person adventure with keyboard, gamepad and touch controls, in English and German.">
+<meta name="claude:search" content="A playable 3D fishing game in a small hand-painted low-poly harbor town. Walk the pier, cast, reel in 32 kinds of fish, no two the same size, throw a harpoon, help the villagers and work your way up from a rowing boat to a dream ship. Play alone or meet friends in the same bay and share a boat. Cosy third-person adventure with keyboard, gamepad and touch controls, in English and German.">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -12,14 +12,16 @@
   <div id="purse" class="cut"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 1h7l5 6-1 8-6 4-8-2-3-7z" fill="#f0b22c"/><path d="M8 4h5l3 4-1 5-4 3-5-2-2-4z" fill="#ffd873"/></svg><b id="coins">0</b><i></i><span id="clock"></span></div>
   <div id="bucket" class="cut"></div>
   <div id="quest" class="cut"></div>
+  <div id="crew"></div>
   <div id="prompt"></div>
   <div id="charge"><i></i></div>
   <div id="bite">!</div>
   <div id="fight"><div class="bar"><i class="safe"></i><i class="needle"></i></div><div class="row"><span class="l">◀</span><span class="d"></span><span class="r">▶</span></div><p></p></div>
   <div id="tip" class="cut"></div>
 </div>
+<div id="tags"></div>
 <div id="toast" role="status"></div>
-<div id="touch"><div id="stick"><i></i></div><button data-k="menu" class="cut tm">≡</button><button data-k="journal" class="cut tj"></button><button data-k="cancel" class="cut tc">✕</button><button data-k="use" class="cut tu"></button><button data-k="act" class="cut ta"></button></div>
+<div id="touch"><div id="stick"><i></i></div><button data-k="menu" class="cut tm">≡</button><button data-k="journal" class="cut tj"></button><button data-k="cancel" class="cut tc">✕</button><button data-k="fish" class="cut tf" style="display:none"></button><button data-k="use" class="cut tu"></button><button data-k="act" class="cut ta"></button></div>
 <div id="panel"></div>
 <div id="load"><h1>Tangerine Bay</h1><div class="track"><i></i></div></div>
 <script type="module" src="/src/main.js"></script>

@@ -28,13 +28,16 @@ export class Actor {
     if (this.mode === 'fish') { const { lean: l, tw, hip } = this.angler; r.both('thigh', -.16, .10, .06); r.both('shin', .30); r.hipT.set(...hip); r.add('hips', -.05 * l, tw * .35); r.add('spine', .05 - .17 * l, tw * .55); r.add('chest', .02 - .10 * l, tw * .45); r.both('clav', 0, 0, .05 * Math.max(0, l)); r.add('neck', .05 * l, -tw * .35); r.add('head', .02 + .16 * l, -tw * .75); }
     if (this.mode === 'show') { r.add('spine', -.05, 0, .03 * sin(t * 1.4)); r.add('head', -.03, .08 * sin(t * .8), .08); }
     // sitting down on a bench: the feet stay where they stand, the hips go back and down onto the seat, the trunk leans forward on the way
-    const sk0 = this.sitK || 0; this.sitK = clamp(sk0 + (this.mode === 'bench' ? dt : -dt) / .85, 0, 1);
+    const sk0 = this.sitK || 0; this.sitK = clamp(sk0 + (SITS.has(this.mode) ? dt : -dt) / .85, 0, 1);
     if (this.sitK > 0) { const s = this.sitK * this.sitK * (3 - 2 * this.sitK), b = sin(s * Math.PI), T = r.rest.thighL.wp.y; r.hipT.set(0, (this.seatY / this.o.scale.y + this.seatR - T) * s, -this.seatB * Math.min(1, s * 1.25)); r.add('hips', .34 * b - .06 * s); r.add('spine', .22 * b + .05 * s); r.add('chest', .10 * b + .04 * s); r.add('neck', -.12 * b); r.add('head', -.28 * b + .02 * s, .22 * s * sin(t * .31) * sin(t * .13 + 1)); }
+    // rowing: the whole trunk goes with the stroke; row is where the handles are, 1 far out … -1 at the belly
+    if (this.mode === 'row') { const k = this.row || 0; r.hipT.z += .03 * k; r.add('hips', .10 * k); r.add('spine', .20 * k + .04); r.add('chest', .12 * k); r.add('neck', -.10 * k); r.add('head', -.20 * k, .5 * (this.peek || 0)); r.both('shin', -.10 * k); }
+    if (this.mode === 'sail') { r.add('spine', 0, 0, -(this.steer || 0) * .10); r.add('chest', .02, .10); } if (this.boatV > .05 && this.mode !== 'steer') { r.add('hair1', -.14 * this.boatV); r.add('hair2', -.26 * this.boatV + .05 * sin(t * 9) * this.boatV); }
     // bending over something waist-high
     this.bow = damp(this.bow || 0, this.mode === 'pet' ? 1 : 0, 6, dt); if (this.bow > .01) { const k = this.bow; r.both('thigh', -.42 * k, .10 * k, .06 * k); r.both('shin', .46 * k); r.hipT.z -= .07 * k; r.add('hips', .26 * k); r.add('spine', .30 * k, -.10 * k); r.add('chest', .16 * k, -.12 * k); r.add('neck', -.10 * k); r.add('head', -.02 * k); }
     if (this.stoop > .01) { const k = this.stoop; r.both('thigh', -1.25 * k, .10 * k, .08 * k); r.both('shin', 1.55 * k); r.both('foot', -.45 * k); r.add('spine', .34 * k); r.add('chest', .20 * k); r.add('neck', -.18 * k); r.add('head', -.12 * k); }
     if (this.mode === 'steer') { r.both('thigh', -.05, .16, .12); r.both('shin', .12); r.add('chest', .05, 0, -(this.steer || 0) * .12); r.add('hair1', -.16 * this.boatV, 0, 0); r.add('hair2', -.30 * this.boatV + .06 * sin(t * 9) * this.boatV); }
-    if (this.wave > 0) { this.wave -= dt; const k = clamp(this.wave * 3, 0, 1); r.add('armR', -.2 * k, 0, 2.35 * k); r.add('foreR', 0, 0, .5 * k + .4 * k * sin(t * 11)); r.add('fingR', 0, 0, -.3 * k); }
+    if (this.wave > 0) { this.wave -= dt; const k = clamp(this.wave * 3, 0, 1); const S = this.hold ? 'L' : 'R', s = this.hold ? -1 : 1; /* whoever holds a rod waves with the other hand */ r.add('arm' + S, -.2 * k, 0, 2.35 * k * s); r.add('fore' + S, 0, 0, (.5 * k + .4 * k * sin(t * 11)) * s); r.add('fing' + S, 0, 0, -.3 * k * s); }
     if (this.look) { const hp = r.pos('head'), d = this.look.clone().sub(hp), y = angDiff(this.o.rotation.y, Math.atan2(d.x, d.z)), x = -Math.atan2(d.y - .04, Math.hypot(d.x, d.z)); const ok = Math.abs(y) < 2 ? 1 : 0; this.lx = damp(this.lx, clamp(x, -.5, .5) * ok, 5, dt); this.ly = damp(this.ly, clamp(y, -1.0, 1.0) * ok, 5, dt); } else { this.lx = damp(this.lx, 0, 4, dt); this.ly = damp(this.ly, 0, 4, dt); }
     r.add('head', this.lx * .7, this.ly * .6); r.add('neck', this.lx * .3, this.ly * .4);
     for (const S of ['L', 'R']) { const f = this.fingers[S], s = S === 'R' ? 1 : -1; if (!f) continue; r.tgt['fing' + S] = [0, 0, s * f[0]]; if (r.tgt['fing2' + S]) r.tgt['fing2' + S] = [0, 0, s * f[1]]; r.tgt['thumb' + S] = [f[2], s * f[3], s * f[4]]; }
@@ -44,7 +47,9 @@ export class Actor {
     this.hold?.(dt);
     this.blinkT -= dt; if (this.blinkT < -.13) this.blinkT = 1.8 + Math.random() * 3.6; this.setFace(this.blinkT < 0 && !this.happy ? 'blink' : this.happy ? 'happy' : 'base');
   }
-  get planted() { return ['fish', 'stand', 'bench', 'pet'].includes(this.mode); }
+  get planted() { return SITS.has(this.mode) || ['fish', 'stand', 'pet'].includes(this.mode); }
+  /** standing on something that turns: the feet turn with it */
+  carry(a) { if (this.feet && a) for (const S of ['L', 'R']) { const f = this.feet[S]; for (const q of [f.p, f.a, f.b]) q.applyAxisAngle(up, a); f.y += a; f.ya += a; f.yb += a; } }
   /** Planted feet: each foot keeps its spot; when the body turns or shifts too far away from it, that foot takes a small step. */
   stance(dt) {
     const r = this.rig, y = this.o.rotation.y, o = this.o.position, k = this.mode === 'fish' ? this.angler.open : this.mode === 'pet' ? .7 : .12, w = this.wide * .02; if (!this.feet) { this.feet = {}; for (const S of ['L', 'R']) this.feet[S] = { p: r.pos('foot' + S).sub(o).setY(0), y, k: 1, a: new V(), b: new V(), ya: y, yb: y }; }
@@ -58,4 +63,4 @@ export class Actor {
   }
   grip(S, o = new V()) { const r = this.rig; r.pos('fing' + S, o); r.pos('hand' + S, _v); return o.lerp(_v, .22); }
 }
-const _v = new V(), _w = new V(), _q = new THREE.Quaternion();
+const SITS = new Set(['bench', 'row', 'sail', 'ride']), _v = new V(), _w = new V(), _q = new THREE.Quaternion();

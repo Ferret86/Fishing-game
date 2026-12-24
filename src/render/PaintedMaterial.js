@@ -19,6 +19,12 @@ const SURF = { // base colour work that runs after map * vertex colour
   plaster: `{ vec2 q=vec2(vW.x+vW.z*.83,vW.y); float s=vn(vec2(q.x*3.2,q.y*.35))*vn(vec2(q.x*9.,q.y*.8+4.)); diffuseColor.rgb*=1.-.34*smoothstep(.30,.62,s)*step(abs(N0.y),.5); float b=vn(q*.45); diffuseColor.rgb*=mix(vec3(.93,.93,.98),vec3(1.06,1.04,.99),b); float w=smoothstep(.55,.62,vn(q*1.4+7.)*.7+vn(q*6.)*.3)*smoothstep(.62,.655,vn(q*.7+31.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.22,.16)*(.8+.4*vn(q*vec2(5.,14.))),w*.55); }`,
   leaf: `{ float a=vn(vW.xz*.16+3.),b=vn(vW.xz*1.7+vW.y*1.9); diffuseColor.rgb*=mix(vec3(.80,.90,.92),vec3(1.20,1.08,.82),a*.6+b*.4); }`,
 };
+/** kind 'fish': every single one has its own tone and markings. Young ones are pale, old ones dark-backed, freckled and scarred */
+const FISHY = `{ vec3 o=vO; float ag=uInd.y,sd=uInd.x,sid=o.x>0.?1.:2.; vec2 q=vec2(o.z,o.y); float back=smoothstep(-.03,.09,o.y); diffuseColor.rgb*=uTone;
+  float n=vn(q*vec2(13.,17.)+sd+o.x*6.)*.62+vn(q*vec2(34.,41.)+sd*3.+o.x*11.)*.38; diffuseColor.rgb*=1.+(n-.5)*(.14+.26*ag)*uInd.w; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15)))*vec3(1.04,1.05,1.02)+.02,.42*(1.-smoothstep(.0,.36,ag))*uInd.w); diffuseColor.rgb*=1.-.40*back*smoothstep(.35,1.,ag)*uInd.w;
+  vec2 g=q*vec2(46.,52.)+sd,c=floor(g),f=fract(g)-.5; float h=h21(c+sid*31.),k=uInd.z*(.25+.75*ag)*uInd.w; f-=(vec2(fract(h*17.3),fract(h*41.7))-.5)*.5; diffuseColor.rgb*=1.-.42*smoothstep(.30,.16,length(f)*(1.+fract(h*7.7)))*step(1.-.42*k,h)*smoothstep(-.06,.02,o.y)*smoothstep(-.10,-.16,o.z);
+  for(int i=0;i<3;i++){ float r=h21(vec2(sd+float(i)*3.7,sid)),r2=fract(r*31.7),r3=fract(r*77.1); if(r3>ag*1.15-.55) continue; vec2 a=vec2(-.30-.45*r,-.04+.08*r2),d=vec2(cos(r2*2.2-1.1),sin(r2*2.2-1.1))*(.035+.055*r3),pa=q-a; float t=clamp(dot(pa,d)/dot(d,d),0.,1.),w=length(pa-d*t); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45+vec3(.50,.36,.32),(1.-smoothstep(.5,1.,w/(.0016+.0046*(1.-abs(t-.5)*2.))))*uInd.w*.9); }
+  if(uMorph.w>0.){ float l=dot(diffuseColor.rgb,vec3(.33,.5,.17)); diffuseColor.rgb=mix(diffuseColor.rgb,uMorph.rgb*(.30+1.5*pow(l,.8)),uMorph.w); } }`;
 const BUMP = { roof: .9, cobble: 1.3, stone: .9, wood: .45, rock: .8, plaster: .25 };
 export class PaintedMaterial extends THREE.MeshPhongMaterial {
   constructor({ map = null, tint = 0xffffff, sheen = 0, gloss = 24, vertexColors = false, wind = 0, wrap = 0.22, glow = 0, kind = '', side = THREE.FrontSide, ...rest } = {}) {
@@ -27,11 +33,13 @@ export class PaintedMaterial extends THREE.MeshPhongMaterial {
     this.u = { wrap: { value: wrap }, wind: { value: wind }, glow: { value: glow } }; this.kind = kind; this.extra = {};
     this.defines = { ...(this.defines || {}), ...(wind ? { WIND: 1 } : {}) };
   }
+  /** a copy with its own uniforms */
+  fork() { const m = this.clone(); m.name = this.name; m.kind = this.kind; m.defines = { ...this.defines }; for (const k in this.u) m.u[k].value = this.u[k].value; return m; }
   get tint() { return this.color; }
   set glow(v) { this.u.glow.value = v; }
   set sheen(v) { this.specular.setScalar(v); }
   onBeforeCompile(s) {
-    const k = this.kind, G = k === 'ground', world = !!k; bindFX(s.uniforms); Object.assign(s.uniforms, { uWrap: this.u.wrap, uWind: this.u.wind, uGlow: this.u.glow }, this.extra);
+    const k = this.kind, G = k === 'ground', fishy = k === 'fish', world = !!k && !fishy; bindFX(s.uniforms); Object.assign(s.uniforms, { uWrap: this.u.wrap, uWind: this.u.wind, uGlow: this.u.glow }, this.extra);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float fxTime,uWind; varying vec3 vW;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef WIND
@@ -54,6 +62,7 @@ export class PaintedMaterial extends THREE.MeshPhongMaterial {
       #ifdef USE_FOG
         gl_FragColor.rgb=haze(gl_FragColor.rgb,vW);
       #endif`).replace('#include <fog_fragment>', '');
+    if (fishy) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aO; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=aO;'); f = f.replace('#include <common>', '#include <common>\nvarying vec3 vO; uniform vec3 uTone; uniform vec4 uInd,uMorph;').replace('#include <color_fragment>', `#include <color_fragment>\n${FISHY}`); }
     if (world) {
       const N = '\nvec3 N0=normalize(cross(dFdx(vW),dFdy(vW)));\n';
       if (G) f = f.replace('#include <map_fragment>', `${N}

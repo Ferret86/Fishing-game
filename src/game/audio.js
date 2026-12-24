@@ -22,9 +22,12 @@ export class Sound {
   nib() { this.tone(640, .08, { to: 430, g: .14 }); }
   bite() { [79, 86, 91].forEach((m, i) => this.tone(N(m), .3, { type: 'triangle', g: .22, at: i * .055 })); this.splash(.6); }
   click(p = 1) { this.tone(1500 * p, .022, { type: 'square', g: .035, to: 900 }); }
+  rope() { this.hiss(.16, { f: 420 + Math.random() * 160, to: 300, g: .14, q: 1.6, a: .04 }); }
+  oar() { this.hiss(.5, { f: 520, to: 260, g: .20, q: .8, a: .10 }); this.tone(120, .10, { g: .05, to: 80, type: 'triangle', at: .02 }); }
   creak() { this.tone(92 + Math.random() * 30, .22, { type: 'sawtooth', g: .04, to: 140 }); }
   snap() { this.tone(1800, .09, { type: 'square', g: .14, to: 160 }); this.hiss(.2, { f: 3000, to: 800, g: .4 }); [64, 60, 55].forEach((m, i) => this.tone(N(m), .3, { type: 'triangle', g: .16, at: .1 + i * .13 })); }
   fanfare(r) { const s = [[67, 71, 74, 79], [67, 71, 74, 79, 83], [67, 74, 79, 83, 86, 91], [67, 71, 74, 79, 83, 86, 91, 95]][r]; s.forEach((m, i) => { this.pluck(m, i * .085, .34); this.pluck(m - 12, i * .085, .16); }); }
+  bell(k) { for (const [m, g, d] of [[79, .10, 2.6], [86.3, .05, 1.7], [94.6, .03, .9]]) this.tone(N(m), d, { g: g * k }); }
   coin() { this.tone(N(88), .10, { type: 'square', g: .06 }); this.tone(N(95), .28, { type: 'square', g: .06, at: .07 }); }
   ui() { this.tone(720, .05, { type: 'triangle', g: .10, to: 900 }); }
   talk(k) { const b = { maren: 330, bruno: 150, pip: 560 }[k] || 300; this.tone(b * (.85 + Math.random() * .4), .06, { type: 'triangle', g: .08, to: b * (.8 + Math.random() * .4) }); }

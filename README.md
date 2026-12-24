@@ -12,7 +12,9 @@ npm run dev        # http://localhost:5199
 npm run desktop    # Desktop-Fenster (Electron)
 npm run build      # fertige Web-Version in dist/
 npm run pack:win   # Windows-Ordner für Steam in release/ (auch pack:linux, pack:mac)
+npm run host       # Treffpunkt für gemeinsames Spielen, liefert auch das gebaute Spiel aus (vorher npm run build)
 npm test           # spielt die ganze Geschichte automatisch durch (npm run dev muss laufen)
+npm run test:more  # Boote, Seezeichen, Harpune, Fänge, Mehrspieler (npm run dev muss laufen)
 ```
 
 ## Steuerung
@@ -24,17 +26,35 @@ npm test           # spielt die ganze Geschichte automatisch durch (npm run dev 
 | Auswerfen, anhauen, kurbeln | linke Maustaste oder Leertaste | A oder RT |
 | Reden, einsteigen | E | X |
 | Rute wegstecken | Q | B |
+| Rute oder Harpune | F | RB |
+| Winken (gemeinsames Spiel) | G | |
 | Fischalbum | J | Y |
 | Pause | Esc | Start |
 
 Im Drill: halten zum Kurbeln, loslassen, wenn der Fisch flieht. Seitlich gegen den Pfeil lenken macht ihn müde, zurück (S) hebt die Rute und zieht kräftiger, vor (W) senkt sie und gibt nach.
 
+Mit der Harpune: halten zum Zielen, auf einen Fisch im Wasser richten, ein Stück vorhalten, loslassen. Dann das Seil halten zum Einholen und nachgeben, wenn der Fisch zieht.
+
 Auf Touchgeräten erscheinen eigene Knöpfe.
+
+## Fische, Boote, Harpune
+
+- 32 Fänge. Jeder ist ein Einzelstück: Länge, Gewicht, Körperform, Farbe, Zeichnung und Narben hängen davon ab, wie alt und wie gut genährt er ist. Große bringen mehr Geld.
+- Fünf Boote bei Bruno: Ruderboot (65 Münzen, etwa nach vier Fängen), Segeljolle (320), Clementine (950), Fischkutter (2800), Traumschiff Aurora (7500). Jedes kommt weiter hinaus, die letzten beiden bis in die offene See mit eigenen Arten.
+- Die Harpune (420) trifft Fische, die man im Wasser sieht. Sie braucht keinen Köder.
+
+## Gemeinsam spielen
+
+Im Menü „Gemeinsam spielen“ wählt man einen Namen und eine Bucht. Wer dieselbe Bucht betritt, trifft sich dort, bis zu acht Personen. Alle sehen einander laufen, angeln und fahren, Tageszeit und Boote werden geteilt: Wer neben dem Boot einer anderen Person steht, steigt mit E zu und kann von Bord aus angeln. Fang, Münzen und Aufträge behält jeder für sich.
+
+- Desktop-App: Eine Person öffnet die Bucht („Hier eine Bucht öffnen“), die anderen geben die angezeigte Adresse ein. Das klappt im selben Netzwerk. Beim ersten Mal fragt die Windows-Firewall nach (Port 5480).
+- Browser: `npm run build`, `npm run host`, dann die angezeigte Adresse öffnen.
+- Der Treffpunkt (`server/relay.cjs`) reicht nur Zustände weiter und speichert nichts.
 
 ## Aufbau
 
 - `art/` Python-Skripte, die alle Modelle in Blender (`bpy`) bauen und alle Texturen malen. Bearbeitbare Quellen liegen in `art/blend/`.
-  `build_fish.py` baut die 16 Fänge mit dem Werkzeug aus `lib/fish.py`: ein Körper aus Längsstreifen, Flossen mit einzelnen Strahlen, Augen mit Lidern, Maul mit beweglichem Kiefer. Vorschau aller Arten: `npm run dev`, dann `/viewfish.html`.
+  `build_fish.py` baut die 32 Fänge mit dem Werkzeug aus `lib/fish.py`: ein Körper aus Längsstreifen, Flossen mit einzelnen Strahlen, Augen mit Lidern, Maul mit beweglichem Kiefer. Vorschau aller Arten: `npm run dev`, dann `/viewfish.html`.
 - `public/assets/` exportierte GLB-Dateien.
 - `src/render/PaintedMaterial.js` das wiederverwendbare Material: gemalte Farbe × Tönung, weiches Licht, matt. Keine Konturen, keine Toon-Stufen, kein Bloom.
   Je Oberfläche (`kind`) kommen dazu: Texture Splatting am Boden, Farbwechsel je Ziegel/Brett/Stein, Moos, Putzschäden, nasse Uferzone, Lichtreflexe vom Wasser, Räume hinter den Fenstern (Interior Mapping).
@@ -43,6 +63,9 @@ Auf Touchgeräten erscheinen eigene Knöpfe.
 - `src/render/water.js` Wasser: planare Spiegelung, durchscheinender Meeresgrund mit Caustics, Schaum, Meeresleuchten bei Nacht.
 - `src/game/` Figur, Welt, Angeln, Boot, Ton, Oberfläche. Fische, Preise und Aufträge stehen in `data.js`.
   `rig.js` stellt Gelenke, Arme, Beine, Hände und Finger; `actor.js` hält die Füße am Boden und führt Körperhaltungen; `tackle.js` ist die Rute mit Biegung, Rolle, Kurbel, Schnur und Schwimmer; `fishing.js` verbindet beides: Die rechte Hand führt die Rute, die linke findet Kurbel, Griff oder Fisch.
+  `specimen.js` macht aus einer Art ein einzelnes Tier (Größe, Gewicht, Form, Farbe), `boat.js` ist die Flotte samt Seezeichen, `harpoon.js` die Harpune, `shoal.js` sind die sichtbaren Fische im Wasser.
+- `art/build_boats.py` baut Boote, Harpune, Tonnen und Schären.
+- `src/net/` gemeinsames Spiel: `link.js` ist die Verbindung, `crew.js` zeigt die Mitspielenden. `server/relay.cjs` ist der Treffpunkt.
 - `electron/` Desktop-Hülle mit Speicherdatei und vorbereiteter Steam-Anbindung.
 
 Dreieckszahlen: `docs/triangle-counts.json`. Schritte bis Steam: `docs/STEAM.md`.

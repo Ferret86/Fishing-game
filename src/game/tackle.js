@@ -41,12 +41,13 @@ export class Tackle {
   }
 }
 const _a = new V(), _b = new V(), _c = new V(); void Q; void up; void DOWN;
-/** let a fish model bend: call own() once, then wiggle() every frame. The models carry what moves by itself in _rig:
+/** let a fish model bend (it must have its own geometry, see Fishing.model): call own() once, then wiggle() every frame. The models carry what moves by itself in _rig:
  *  x breast fins, y lower jaw, z loose ends (whiskers, arms, weed). gape opens the mouth, flap spreads the fins,
  *  droop: out of the water loose ends hang down. */
-export function own(g) { g.traverse((o) => { if (o.isMesh) { o.geometry = o.geometry.clone(); o.userData.p0 = o.geometry.attributes.position.array.slice(); o.userData.rig = o.geometry.attributes._rig?.array; o.frustumCulled = false; } }); return g; }
+export function own(g) { g.traverse((o) => { if (o.isMesh) { o.userData.p0 = o.geometry.attributes.position.array.slice(); o.userData.rig = o.geometry.attributes._rig?.array; o.frustumCulled = false; } }); return g; }
 /** how each body swims: [strength, waves along the body]; the flounder beats up and down instead of sideways */
-const SWIM = { eel: [1, 1.8], squid: [.35, .7], puffer: [.6, .8], moonfish: [.7, .8], tuna: [.8, .8], swordfish: [.8, .8], boot: [0, 1], flounder: [.8, 1.3] };
+const SWIM = { eel: [1, 1.8], squid: [.35, .7], puffer: [.6, .8], moonfish: [.7, .8], tuna: [.8, .8], swordfish: [.8, .8], boot: [0, 1], flounder: [.8, 1.3],
+  garfish: [.9, 1.4], gurnard: [.75, 1], lumpfish: [.5, .7], crab: [0, 1], boxfish: [.35, .6], johndory: [.6, .8], octopus: [.3, .7], sturgeon: [.9, 1.2], sailfish: [.8, .8], sunfish: [.25, .5], hammerhead: [1, 1.1], coelacanth: [.7, .9] };
 export const FLAT = (g) => g.children[0].name === 'flounder';
 /** sideways bend of fish c (its length L) at u (0 nose … 1 tail) */
 export const bendAt = (c, u, phase, amp) => { const [k, w] = SWIM[c.name] || [1, 1]; return c.userData.L * amp * k * (.18 + u * u) * Math.sin(phase - u * 4.2 * w) * .30; };
