@@ -61,6 +61,7 @@ export class Water {
   ripple(x, z, s = 1) { this.u.rip.value[this.ri++ % 6].set(x, z, this.u.t.value, s); }
   height(x, z) { const t = this.u.t.value; return .055 * (Math.sin(x * .5 + t * .9) + Math.sin(z * .42 - t * .7)); }
   render(scene, camera) {
+    this.before?.();
     if (!this.enabled) { this.u.refl.value = 0; return; } this.u.refl.value = 1;
     const c = this.cam, p = camera.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())).add(p), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     c.position.set(p.x, -p.y, p.z); c.up.set(up.x, -up.y, up.z); c.lookAt(f.x, -f.y, f.z); c.projectionMatrix.copy(camera.projectionMatrix); c.updateMatrixWorld();

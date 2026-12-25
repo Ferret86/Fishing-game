@@ -3,6 +3,7 @@ Blender: X right, Y inland, Z up. Pier runs from the quay (y=0) out to sea (y<0)
 import sys, os, math, json, random, time
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+'/art/lib')
 from props import *
+from planting import plant, pathd, PATHS
 import numpy as np
 T0=time.time(); m=Mesh(random.Random(21)); wk=Mesh(); COL=[]; LAMPS=[]; r=m.rng
 def boxc(x,y,hx,hy,rot=0,top=9): COL.append([round(v,2) for v in ('b',x,y,hx,hy,rot,top)[1:]])
@@ -13,9 +14,11 @@ def H(x,y):
     n=noise(x,y)
     sea=-2.0-1.9*sstep(-2,-26,y)-2.5*sstep(-24,-60,y)+n*.35
     shore=2.5-((x+27)/11)**2*3.4 if x<-15 else 1.5
+    if -15<=x<-6: shore=2.5-((x+27)/11)**2*3.4
     d=y-shore
     beach=d*.17+.05*n if x<-14 else -9
     beach=min(beach,1.35+.25*n) if x<-14 else beach
+    if -16<x<-6 and y<1: beach=lerp(min(d*.17+.05*n,.9),sea,sstep(-15.5,-6,x)) # the beach runs out under water beside the quay
     hd=math.exp(-((((x-30)/10.5)**2+((y+1)/13)**2)**1.6)); head=-3.2+7.4*min(1,hd*1.35)+n*.4*hd
     land=1.22 if y>1.2 and abs(x)<16.5 else -9
     if y>0 and x>=16.5: land=lerp(1.22,3.1,sstep(16.5,24,x))+n*.2
@@ -48,11 +51,13 @@ def ground():
                 if n.z<.72 and c_.z>-1.5: M,cc='rock',shadec('#d6cabd',g.uniform(-.10,.10))
                 elif c_.z<1.05 and c_.x<14 or c_.z<-.4: M,cc='sand',shadec('#ffffff',g.uniform(-.06,0)) if c_.z>-.2 else '#b8c4b0'
                 elif 14<c_.x<33 and c_.z<4.6 and min(segd(c_,p,q) for p,q in zip([(14,5.5),(20,5),(25,1),(29,-4.5)],[(20,5),(25,1),(29,-4.5),(30,-6)]))<1.35: M,cc='sand','#e8d6b8'
+                elif c_.z>3.2 and c_.y>17 and pathd(c_.x,c_.y,PATHS)<.95: M,cc='sand',shadec('#ead6b4',g.uniform(-.05,.03))
                 else: M,cc='grass',shadec('#ffffff',g.uniform(-.09,.02)) if c_.z<9 else shadec('#e6f0c8',g.uniform(-.12,.0))
                 mat[M][0].append(t); mat[M][1].append(cc)
     for M,(F,C) in mat.items():
         if F: m.add(vs,F,M,lambda p,n,i,s=TEXSCALE[M]:(p.x*s,p.y*s+p.z*s*.5),lambda i,C=C:C[i],.45 if M!='rock' else .1)
     wk.add(vs,[f for M,(F,_) in mat.items() for f in F],'x')
+    return wk.bvh()
 # ------------------------------------------------------------------ quay
 def slab(x0,x1,y0,y1,z,mat='cobble',col='#ffffff',step=1.6,jit=.012):
     nx,ny=max(1,round((x1-x0)/step)),max(1,round((y1-y0)/step)); vs=[(lerp(x0,x1,i/nx),lerp(y0,y1,j/ny),z+(r.uniform(-jit,jit) if 0<i<nx and 0<j<ny else 0)) for j in range(ny+1) for i in range(nx+1)]
@@ -365,21 +370,6 @@ def dressing():
     g=random.Random(77)
     for x,y,s in ((-16.5,.6,.8),(-17.6,1.4,.5),(-16.2,2.2,.45),(17,-1.2,1.1),(18.6,-3,1.5),(20.4,-5.8,1.7),(20.6,-9.5,1.4),(23.5,-13.5,1.8),(28,-16,2.0),(33,-16,1.8),(37.5,-13,1.7),(16.8,1.2,.7),(16.0,-.6,.6),(-37.5,-1,1.6),(-40,-4,2.2),(-43,-8,1.7),(-36,.8,.9),(23,-11,.9),(41,-8,2.0),(39,-3,1.6)): m.push((x,y,max(H(x,y),-.5)),(0,0,g.random()*6)); rock(m,s,shadec('#d3c7bb',g.uniform(-.12,.1))); m.pop(); circ(x,y,s*.85) if H(x,y)>.2 else 0
     for x,y,s,h in ((-13,-36,2.2,3.4),(-15.4,-37.5,1.4,1.8),(19,-34,1.6,2.0),(46,-26,3,4.6),(-46,-24,2.6,3.6)): m.push((x,y,-.6),(0,0,g.random()*6)); rock(m,s,'#cdbfb3',(0,0,.2),(1,1,h/s*.7)); m.icosphere(s*.62,(0,0,h*.72),1,'grass','#eef2c8',.2,(1,1,.4),.16); m.pop(); circ(x,y,s*1.05)
-    # vegetation, hand-distributed clusters
-    def T(x,y,f,q=.35,z=None): put(x,y,f,g.random()*6,g.uniform(.9,1.12),(H(x,y) if z is None else z)-.1,q)
-    greens=['#b4cf78','#c3d67a','#9cc074','#d3d678','#f0bd62','#b0cd8c']
-    for x,y,h in ((-17.6,12.2,3.8),(17.8,11.6,3.9),(-17.5,22.5,4.6),(-3.5,24.8,4.4),(3.4,24.4,4.8),(15.6,22.8,4.4),(21,22,4.8),(-23.5,14.5,4.2),(-13.5,26.5,5),(13,28,5),(1.5,31,5.2),(-31,17,4.6),(26.5,9.5,3.6),(-3,36,5),(-20,34,5.4),(20,35,5.2)): T(x,y,lambda m:tree(m,h,g.choice(greens)))
-    for i in range(70):
-        x,y=g.uniform(-52,52),g.uniform(24,58); 
-        if y<36 and abs(x)<14 or H(x,y)<2.5: continue
-        T(x,y,(lambda m:pine(m,g.uniform(4.2,7.2),g.choice(['#8fbd80','#80b07a','#a3c784','#74a582']))) if g.random()<.72 else (lambda m:tree(m,g.uniform(3.8,5.4),g.choice(greens))),None)
-    for x,y in ((35.5,-6),(36,-2),(34.5,3.5),(37,2),(31,5.5),(25,7.5),(28,9.5),(39.5,5),(-34,10),(-38,8),(-41,12),(-30,12.5)): T(x,y,lambda m:pine(m,g.uniform(3.2,5.2),g.choice(['#8fbd80','#80b07a','#a3c784'])))
-    fl=['#fff0d0','#e36a4e','#f0b84a','#c98fc0',None,None]
-    for x,y in ((-16.6,9.8),(16.6,9.4),(-15.6,15.6),(16.4,16),(-15.9,20.6),(2.4,22.5),(-3.4,22.6),(8.6,22.8),(-10.2,22.8),(19.5,8.4),(23,5.6),(27.5,3.2),(33.5,-4.2),(27.2,-6.9),(33.2,-9),(-19.5,9.5),(-24,9.8),(-28,9.6),(-33,8),(20.6,2.6),(24.6,-2.2)): z=3.76 if 14.5<y<21.6 and abs(x)<17 else None; T(x,y,lambda m:bush(m,g.uniform(.5,.85),g.choice(greens),g.choice(fl)),.55,z)
-    for i in range(420):
-        x,y=g.uniform(-46,42),g.uniform(-13,30); h=H(x,y)
-        if h<1.45 or (abs(x)<17.5 and y<24) or segd((x,y),(15,5.5),(25,1))<1.6 or segd((x,y),(25,1),(29,-4.5))<1.6: continue
-        T(x,y,(lambda m:tuft(m,g.uniform(.25,.5),g.choice(['#a7bf62','#c3cb74','#8fae55']))) if g.random()<.66 else (lambda m:flower(m,g.choice(fl[:4]),g.uniform(.25,.42))),None)
     for x,c in ((-10.6,'#e36a4e'),(-14.6,'#fff0d0'),(5.95,'#c98fc0'),(11.0,'#f0b84a'),(14.7,'#e36a4e'),(-2.1,'#f0b84a'),(2.05,'#e36a4e')): put(x,7.6 if x not in (-2.1,2.05) else 7.4,lambda m:flowerpot(m,c,g.uniform(1.1,1.4)),0,z=Q,q=.3)
     for x,c in ((-11,'#f0b84a'),(-5.6,'#e36a4e'),(4.2,'#fff0d0'),(13.2,'#c98fc0')): put(x,16.4,lambda m:flowerpot(m,c,1.3),0,z=3.76,q=.3)
     # ivy on two walls
@@ -387,13 +377,17 @@ def dressing():
         for i in range(12): m.icosphere(g.uniform(.16,.34),(x0+g.uniform(-1.1,1.1)*(1-i/18),y0,z0+i*.2+g.uniform(0,.2)),0,'leaf',shadec('#86a85c',g.uniform(-.15,.12)),.15,(1,.45,1),.2)
 def far():
     """distant islands on the horizon"""
-    g=random.Random(8)
-    for x,y,w,h in ((-120,-170,46,16),(-70,-210,30,10),(60,-220,52,20),(140,-160,38,13),(175,-60,44,18),(-170,-70,50,20),(0,-260,26,7),(-150,60,60,26),(150,70,60,24)):
+    g=random.Random(8); i0=len(m.f); L=((-120,-170,46,16),(-70,-210,30,10),(60,-220,52,20),(140,-160,38,13),(175,-60,44,18),(-170,-70,50,20),(0,-260,26,7),(-150,60,60,26),(150,70,60,24))
+    for x,y,w,h in L:
         n=11; rs=[]
         for q,z in ((1.05,-1),(1,1.2),(.74,h*.42),(.40,h*.80),(.10,h)): rs.append([(x+w*q*g.uniform(.86,1.12)*math.cos(2*pi*i/n),y+w*.5*q*g.uniform(.86,1.12)*math.sin(2*pi*i/n),z*g.uniform(.85,1.12)) for i in range(n)])
-        m.loft(rs[:2],'rock','#d8cbc0',0,(0,0),noao=True); m.loft(rs[1:],'grass',lambda i:shadec('#dfeccb',((i*7)%5-3)*.05),.1,(0,1),noao=True)
-        for i in range(9): a=g.random()*6.3; q=g.uniform(.2,.75); 
-ground(); quay(); pier(); shop(); houses(); lighthouse(); dressing(); far()
+        
+        # a flat beach runs into the sea all around
+        rs[0]=[(lerp(x,a,1.07),lerp(y,b,1.07),-1.3) for a,b,c in rs[0]]; rs[1]=[(lerp(x,a,1.03),lerp(y,b,1.03),c*.22) for a,b,c in rs[1]]; rs.insert(2,[(lerp(a[0],b[0],.24),lerp(a[1],b[1],.24),min(2.1,b[2]*.6)) for a,b in zip(rs[1],rs[2])])
+        m.loft(rs[:2],'sand','#e6dcc4',.4,(0,0),noao=True); m.loft(rs[1:],'grass',lambda i:shadec('#dfeccb',((i*7)%5-3)*.05),.1,(0,1),noao=True)
+    from mathutils.bvhtree import BVHTree
+    return dict(list=L,bvh=BVHTree.FromPolygons(m.v,m.f[i0:]))
+land=ground(); quay(); pier(); shop(); houses(); lighthouse(); dressing(); isles=far(); SET=plant(H,land,isles,COL,boxc,circ,wk,m)
 print('modelled',m.tris(),'tris',round(time.time()-T0,1),'s')
 # ------------------------------------------------------------------ height / depth grid for gameplay
 bv=wk.bvh(); X0,X1,Y0,Y1,ST=-46,46,-46,40,.25; nx,ny=int((X1-X0)/ST)+1,int((Y1-Y0)/ST)+1; hm=np.zeros((ny,nx),np.int16)
@@ -405,7 +399,7 @@ W=wall_h=None
 gd=np.array([[H(X0+i*1.0,Y0+j*1.0) for i in range(int(X1-X0)+1)] for j in range(int(Y1-Y0)+1)]); 
 from PIL import Image
 xs,ys=np.linspace(-62,62,256),np.linspace(-46,16,128); dep=np.array([[H(x,y) for x in xs] for y in ys]); Image.fromarray(np.clip((dep+8)*20,0,255).astype(np.uint8)).save(R+'/public/assets/depth.png')
-json.dump(dict(height=HB,grid=[X0,Y0,ST,nx,ny],colliders=COL,lamps=[[round(q,2) for q in p] for p in LAMPS],smoke=[[round(q,2) for q in p] for p in SMOKE]),open(R+'/public/assets/world.json','w'))
+json.dump(dict(height=HB,grid=[X0,Y0,ST,nx,ny],colliders=COL,lamps=[[round(q,2) for q in p] for p in LAMPS],smoke=[[round(q,2) for q in p] for p in SMOKE],set=SET),open(R+'/public/assets/world.json','w'),separators=(',',':'))
 a=ao(m,2.2,14,.70); print('ao',round(time.time()-T0,1))
 reset(); D=os.environ.get('ART_TMP','/tmp/art_tex')+'/env'; mats=images(sorted(set(m.mat)),D,dict(window='props',lampglass='cloth',flag='cloth')); ob=to_object(m,'harbor',mats,a)
 export(R+'/public/assets/harbor.glb',R+'/art/blend/harbor.blend')

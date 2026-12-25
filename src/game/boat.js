@@ -36,7 +36,7 @@ export class Boat {
   }
   world(p, o = new V()) { return this.o.localToWorld(o.copy(p)); }
   free(x, z, y) {
-    const W = this.G.world, s = Math.sin(y), c = Math.cos(y), others = this.G.hulls(this); for (const [u, f] of this.spec.hull) { const px = x + c * u + s * f, pz = z - s * u + c * f; if (((Math.abs(px) < 46 && pz < 46) || pz > 46) && W.ground(px, pz) > -.55) return false; if (pz < -30 && (Math.abs(px) < 90 || pz < -130)) return false; if (Math.abs(px) + pz > 90) for (const [a, b, w, d] of ISLES) if (((px - a) / w) ** 2 + ((pz - b) / d) ** 2 < 1) return false; }
+    const W = this.G.world, s = Math.sin(y), c = Math.cos(y), others = this.G.hulls(this); for (const [u, f] of this.spec.hull) { const px = x + c * u + s * f, pz = z - s * u + c * f; if (W.ground(px, pz) > -.55) return false; if (pz < -30 && (Math.abs(px) < 90 || pz < -130)) return false; if (Math.abs(px) + pz > 90) for (const [a, b, w, d] of ISLES) if (((px - a) / w) ** 2 + ((pz - b) / d) ** 2 < 1) return false; }
     for (const b of others) { const d = Math.hypot(b.o.position.x - x, b.o.position.z - z); if (d > (b.L + this.L) / 2) continue; const now = Math.hypot(b.o.position.x - this.o.position.x, b.o.position.z - this.o.position.z); if (d < now && this.gap(b, x, z, y) < 0) return false; } return true;
   }
   /** room between two hulls, each taken as a rounded bar */
@@ -80,7 +80,7 @@ export class Boat {
 const MARKS = [['buoy_red', -11, 57, 0], ['buoy_green', 11, 57, 0], ['buoy_red', -15, 96, 1], ['buoy_green', 15, 96, 2], ['bellbuoy', 27, 130, 0], ['bellbuoy', -36, 238, 1], ['skerry', 43, 76, .5], ['skerry', -52, 100, 2.4], ['skerry', -28, 152, 1.2], ['skerry', 94, 122, 3.6], ['skerry', -98, 112, .2], ['skerry', 9, 186, 5.1], ['skerry', 122, 252, 2], ['skerry', -138, 262, 4.2]], SIZE = { skerry: [7, 4.9], bellbuoy: [1.4, 1.4] };
 /** Buoys that swim on their chain, bell buoys and skerries. */
 export class Marks {
-  constructor(G) { this.G = G; this.list = []; this.t = 3; const X = G.yard.extra || {}; G.world.rocks = []; for (const [k, x, z, y] of MARKS) { if (!X[k]) continue; const o = X[k].clone(), [a, b] = SIZE[k] || [.75, .75]; o.position.set(x, 0, z); o.rotation.y = y; G.scene.add(o); if (k !== 'skerry') { this.list.push({ o, k, y, a: x, x, z, dx: 0, dz: 0, vx: 0, vz: 0, r: a }); continue; } G.world.rocks.push([x, z, a, b, Math.sin(y), Math.cos(y)]); (this.sk ??= []).push(o); G.scene.remove(o); }
+  constructor(G) { this.G = G; this.list = []; this.t = 3; const X = G.yard.extra || {}; G.world.rocks = [...G.world.life.rocks]; for (const [k, x, z, y] of MARKS) { if (!X[k]) continue; const o = X[k].clone(), [a, b] = SIZE[k] || [.75, .75]; o.position.set(x, 0, z); o.rotation.y = y; G.scene.add(o); if (k !== 'skerry') { this.list.push({ o, k, y, a: x, x, z, dx: 0, dz: 0, vx: 0, vz: 0, r: a }); continue; } G.world.rocks.push([x, z, a, b, Math.sin(y), Math.cos(y)]); (this.sk ??= []).push(o); G.scene.remove(o); }
     // the skerries never move: one mesh per paint instead of seven per rock
     const by = new Map(); for (const o of this.sk || []) { o.updateMatrixWorld(true); o.traverse((m) => { if (m.isMesh) by.set(m.material, [...(by.get(m.material) || []), m.geometry.clone().applyMatrix4(m.matrixWorld)]); }); } this.sk = [...by].map(([m, g]) => { const o = new THREE.Mesh(mergeGeometries(g), m); o.name = 'skerry'; o.receiveShadow = true; o.matrixAutoUpdate = false; G.scene.add(o); return o; }); }
   /** a hull pushes a buoy aside; its chain brings it back */

@@ -59,14 +59,18 @@ Im Menü „Gemeinsam spielen“ wählt man einen Namen und eine Bucht. Wer dies
 - `public/assets/` exportierte GLB-Dateien.
 - `src/render/PaintedMaterial.js` das wiederverwendbare Material: gemalte Farbe × Tönung, weiches Licht, matt. Keine Konturen, keine Toon-Stufen, kein Bloom.
   Je Oberfläche (`kind`) kommen dazu: Texture Splatting am Boden, Farbwechsel je Ziegel/Brett/Stein, Moos, Putzschäden, nasse Uferzone, Lichtreflexe vom Wasser, Räume hinter den Fenstern (Interior Mapping).
-- `src/render/fx.js` gemeinsame Werte und Shader-Bausteine: Rauschen, Caustics, Luftperspektive, weiche Schatten mit Kontakthärte.
-- `src/render/scenery.js` Boden-Splatkarte, Gras und Blumen (Alpha-Maske), projizierte Decals, Glühwürmchen.
+- `src/render/fx.js` gemeinsame Werte und Shader-Bausteine: Rauschen, Caustics, Luftperspektive, weiche Schatten mit Kontakthärte. Scharfe Schatten folgen der Figur, alles weiter weg liest sie aus einer Schattenkarte der ganzen Bucht, die nur neu entsteht, wenn die Sonne weitergewandert ist (`LandShadow`).
+- `src/render/nature.js` alles, was in der Landschaft steht, sparsam gezeichnet: `Kit` ist eine gemeinsame Geometrie mit allen Modellen aus `nature.glb`, `Batch` zeichnet beliebig viele davon in einem Aufruf (für Bild, Sonnenschatten und Spiegelung wird jeweils nur ausgewählt, was nötig ist), `cards` fotografiert Bäume, Büsche und Blumen beim Start aus acht oder vier Richtungen (Farbe und Oberflächenrichtung) und zeigt sie in der Ferne als Bildkarte aus zehn Dreiecken, die dem Umriss folgen, damit wenig leere Luft gemalt wird. Die Karten sind nach Entfernung geordnet und in vier Gebiete geteilt (Land und drei Inselgruppen). Nah und fern gehen weich ineinander über.
+- Zeichenreihenfolge (`renderOrder`): Gegenstände 0, Wiese und Bildkarten 1,2, Boden 1,5, Wasser 2, Himmel 3. Teure Flächen kommen zuletzt und kosten nur dort etwas, wo man sie sieht.
+- `src/render/landscape.js` stellt auf, was `world.json` unter `set` auflistet, dazu Blütenblätter und Schmetterlinge. `src/render/life.js` bewegt Schafe, Enten, Krabben, Robben, Delfine, Segler, Windmühlen, Ballon und Drachen, alles zusammen ein Zeichenaufruf.
+- `src/render/scenery.js` Boden-Splatkarte, Wiese (nah gemalte Büschel, fern breite Grasstreifen aus zwei Dreiecken), projizierte Decals, Glühwürmchen.
 - `src/render/water.js` Wasser: planare Spiegelung, durchscheinender Meeresgrund mit Caustics, Schaum, Meeresleuchten bei Nacht.
-- `src/render/horizon.js` Wolken sowie Wald, Felsen und Häuschen auf den Inseln, jeweils ein einziger Zeichenaufruf.
-- `tools/bench.cjs` misst Zeichenaufrufe, Dreiecke und Bildzeit an neun festen Blickpunkten, `tools/waters.cjs` prüft das Vorkommen der Fische, `tools/gait.cjs` ob die Füße beim Gehen auf dem Boden bleiben.
+- `src/render/horizon.js` Wolken in einem einzigen Zeichenaufruf.
+- `tools/bench.cjs` misst Zeichenaufrufe, Dreiecke und Bildzeit an dreizehn festen Blickpunkten, `tools/alive.cjs` prüft, ob alle Orte erreichbar sind und die Tiere bleiben, wo sie hingehören, `tools/waters.cjs` prüft das Vorkommen der Fische, `tools/gait.cjs` ob die Füße beim Gehen auf dem Boden bleiben.
 - `src/game/` Figur, Welt, Angeln, Boot, Ton, Oberfläche. Fische, Preise und Aufträge stehen in `data.js`.
   `rig.js` stellt Gelenke, Arme, Beine, Hände und Finger; `actor.js` hält die Füße am Boden und führt Körperhaltungen; `tackle.js` ist die Rute mit Biegung, Rolle, Kurbel, Schnur und Schwimmer; `fishing.js` verbindet beides: Die rechte Hand führt die Rute, die linke findet Kurbel, Griff oder Fisch.
   `specimen.js` macht aus einer Art ein einzelnes Tier (Größe, Gewicht, Form, Farbe), `boat.js` ist die Flotte samt Seezeichen, `harpoon.js` die Harpune, `shoal.js` sind die sichtbaren Fische im Wasser.
+- `art/build_nature.py` baut Bäume, Blumen, Hütten, Marktstände, Tiere und Ferne (`lib/nature.py`). Wo sie stehen, entscheidet `lib/planting.py` beim Bau der Welt (`build_world.py`), samt Hindernissen für die Figur. three.js ist auf 0.180.0 festgelegt, weil `Batch` interne Felder dieser Version nutzt.
 - `art/build_boats.py` baut Boote, Harpune, Tonnen und Schären.
 - `src/net/` gemeinsames Spiel: `link.js` ist die Verbindung, `crew.js` zeigt die Mitspielenden. `server/relay.cjs` ist der Treffpunkt.
 - `electron/` Desktop-Hülle mit Speicherdatei und vorbereiteter Steam-Anbindung.

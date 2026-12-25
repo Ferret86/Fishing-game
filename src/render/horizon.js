@@ -1,6 +1,6 @@
-import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'; import { PaintedMaterial } from './PaintedMaterial.js';
-/** Everything far away, each in a single draw call: the clouds, and the woods, rocks and cottages on the islands. */
-const V = THREE.Vector3, C = THREE.Color, clamp = THREE.MathUtils.clamp;
+import * as THREE from 'three';
+/** What stands in the sky, in a single draw call. */
+const V = THREE.Vector3, clamp = THREE.MathUtils.clamp;
 const rng = (sd) => () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 /** Fair-weather clouds: flat underneath, heaped on top. Light and shade come from where the sun really stands. su: uniforms of the sky */
 export function clouds(scene, su) {
@@ -19,19 +19,4 @@ export function clouds(scene, su) {
       #include <colorspace_fragment>
       }` });
   const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.name = 'clouds'; scene.add(o); return o;
-}
-/** Groves, shore rocks and a cottage or two on the islands. isles: [x, z, half width, half depth], ground: triangles of the islands */
-export function woods(scene, harbor, isles) {
-  const tri = []; harbor.traverse((o) => { if (!o.isMesh || !/grass/.test([].concat(o.material)[0].name)) return; const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, v = [new V(), new V(), new V()]; for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); const x = (v[0].x + v[1].x + v[2].x) / 3, z = (v[0].z + v[1].z + v[2].z) / 3; if (isles.some(([a, b, w, d]) => Math.abs(x - a) < w * 1.2 && Math.abs(z - b) < d * 1.4)) tri.push(v.map((q) => q.clone())); } });
-  const height = (x, z) => { let y = -1; for (const [a, b, c] of tri) { const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(d) < 1e-6) continue; const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d, w = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d; if (u >= 0 && w >= 0 && u + w <= 1) y = Math.max(y, u * a.y + w * b.y + (1 - u - w) * c.y); } return y; };
-  const R = rng(23), gs = [], col = new C(), paint = (g, lo, hi, y0, y1) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); g.computeVertexNormals(); const p = g.attributes.position, c = new Float32Array(p.count * 3), A = new C(lo), B = new C(hi); for (let i = 0; i < p.count; i++) col.copy(A).lerp(B, clamp((p.getY(i) - y0) / (y1 - y0), 0, 1)).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
-  const put = (g, x, y, z, s, r) => { g.rotateY(r); g.scale(s, s, s); g.translate(x, y, z); gs.push(g); };
-  const fir = () => { const a = new THREE.ConeGeometry(.34, .62, 5, 1, true).translate(0, .40, 0), b = new THREE.ConeGeometry(.24, .52, 5, 1, true).rotateY(.6).translate(0, .76, 0); const k = R() * .06; return paint(mergeGeometries([a, b]), new C(.030, .095 + k, .055), new C(.105 + k, .22 + k, .085), .1, 1); };
-  const oak = () => { const g = new THREE.IcosahedronGeometry(.36, 0).scale(1.12, .92, 1.05).translate(0, .52, 0), k = R() * .05; return paint(g, new C(.050, .115, .040), R() < .18 ? new C(.34, .21, .055) : new C(.19 + k, .29 + k, .075), .2, .85); };
-  for (const [ix, iz, w, d] of isles) {
-    for (let k = 0, n = 3 + Math.floor(w / 22); k < n; k++) { const an = R() * 6.28, q = .15 + R() * .5, gx = ix + Math.cos(an) * w * q * .8, gz = iz + Math.sin(an) * d * q, wood = R() < .62; for (let j = 0; j < 9; j++) { const r = Math.sqrt(R()) * (6 + w * .07), t = R() * 6.28, x = gx + Math.cos(t) * r, z = gz + Math.sin(t) * r * .7, y = height(x, z); if (y < 2.2) continue; put(wood ? fir() : oak(), x, y - .35, z, wood ? 5 + R() * 3.4 : 4.6 + R() * 2.4, R() * 6); } }
-    for (let j = 0; j < 9; j++) { const t = j / 9 * 6.28 + R() * .5, e = .84 + R() * .16, x = ix + Math.cos(t) * w / 1.2 * e, z = iz + Math.sin(t) * d / 1.2 * e, s = 1.4 + R() * 3.2; const g = new THREE.IcosahedronGeometry(1, 0).scale(1.2 + R() * .5, .62 + R() * .45, .9 + R() * .4); put(paint(g, new C(.15, .135, .15), new C(.36, .31, .30), -.6, .8), x, .25 * s, z, s, R() * 6); }
-  }
-  for (const [i, u, v, wall] of [[2, -.30, -.52, [.62, .55, .44]], [4, -.45, -.30, [.55, .24, .16]], [1, .22, -.45, [.60, .56, .48]]]) { const [ix, iz, w, d] = isles[i], x = ix + u * w, z = iz + v * d, y = height(x, z); if (y < 1.4) continue; const box = paint(new THREE.BoxGeometry(5.4, 3.2, 3.8).translate(0, 1.3, 0), new C(...wall).multiplyScalar(.8), new C(...wall), 0, 3), roof = new THREE.CylinderGeometry(2.75, 2.75, 6.0, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 2 * 0).rotateY(Math.PI / 2); roof.scale(1, .72, 1).translate(0, 3.85, 0); put(box, x, y, z, 1, .25); put(paint(roof, new C(.36, .085, .045), new C(.50, .15, .075), 3, 6), x, y, z, 1, .25); put(paint(new THREE.BoxGeometry(.7, 1.6, .7).translate(1.6, 5.3, 0), new C(.35, .30, .28), new C(.45, .40, .36), 4, 6), x, y, z, 1, .25); put(paint(new THREE.BoxGeometry(1, 1.9, .1).translate(-.9, .85, -1.93), new C(.06, .16, .18), new C(.08, .22, .24), 0, 2), x, y, z, 1, .25); }
-  const o = new THREE.Mesh(mergeGeometries(gs), new PaintedMaterial({ vertexColors: true, wrap: .3 })); o.name = 'woods'; o.matrixAutoUpdate = false; scene.add(o); return o;
 }

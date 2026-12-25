@@ -33,6 +33,10 @@ export class Sound {
   talk(k) { const b = { maren: 330, bruno: 150, pip: 560 }[k] || 300; this.tone(b * (.85 + Math.random() * .4), .06, { type: 'triangle', g: .08, to: b * (.8 + Math.random() * .4) }); }
   purr() { for (let i = 0; i < 26; i++) this.hiss(.03, { f: 170, g: .5, at: i * .042, q: 2 }); }
   gull() { const k = 2 + ((Math.random() * 3) | 0), b = 1050 + Math.random() * 350; for (let i = 0; i < k; i++) { this.tone(b * 1.25, .26, { type: 'sawtooth', g: .018, to: b * .72, at: i * .30, a: .05 }); this.tone(b * 1.26, .26, { g: .03, to: b * .73, at: i * .30, a: .05 }); } }
+  /** sheep, duck and seal, k = how loud, p = pitch */
+  baa(k = 1, p = 1) { const b = (300 + Math.random() * 60) * p; for (let i = 0; i < 8; i++) { this.tone(b * (i % 2 ? 1.05 : .97), .10, { type: 'sawtooth', g: .030 * k * (1 - i * .08), to: b * .94, at: i * .075, a: .02 }); this.tone(b * 2.02, .09, { g: .018 * k, at: i * .075, a: .02 }); } }
+  quack(k = 1) { for (let i = 0; i < 3; i++) this.tone(430 - i * 20, .11, { type: 'sawtooth', g: .035 * k, to: 290, at: i * .17, a: .008 }); }
+  bark(k = 1) { for (let i = 0; i < 3; i++) { this.tone(250, .22, { type: 'sawtooth', g: .045 * k, to: 165, at: i * .34, a: .03 }); this.hiss(.18, { f: 620, to: 380, g: .10 * k, at: i * .34, a: .03 }); } }
   pluck(m, at = 0, g = .22) { this.tone(N(m), .9, { type: 'triangle', g, at, out: this.mus }); this.tone(N(m) * 2.003, .35, { g: g * .35, at, out: this.mus }); this.tone(N(m) * 3, .10, { type: 'square', g: g * .06, at, out: this.mus }); }
   schedule() {
     const c = this.c; if (c.state !== 'running') return; const beat = 60 / (this.night ? 74 : 92); if (this.next < c.currentTime) this.next = c.currentTime + .1;

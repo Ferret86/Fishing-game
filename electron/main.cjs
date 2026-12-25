@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, Menu } = require('electron'); const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
+const { app, BrowserWindow, ipcMain, protocol, net, Menu, session } = require('electron'); const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 // The page is served from its own scheme so that module scripts and fetch() behave exactly like on the web.
 protocol.registerSchemesAsPrivileged([{ scheme: 'bay', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('force_high_performance_gpu'); if (!app.requestSingleInstanceLock()) app.quit();
@@ -12,6 +12,7 @@ ipcMain.on('achieve', (_e, id) => { try { if (steam && /^[A-Z_]+$/.test(id)) ste
 let relay = null; ipcMain.handle('host', async () => { try { relay ??= await require('../server/relay.cjs').start({ port: 5480, dir: path.join(__dirname, '..', 'dist') }); return { port: relay.port, ips: relay.ips }; } catch (e) { console.error('host failed', e.message); return null; } }); ipcMain.on('unhost', () => { relay?.close(); relay = null; });
 ipcMain.on('quit', () => app.quit());
 app.whenReady().then(() => {
+  { const s = session.defaultSession; s.setSpellCheckerDictionaryDownloadURL('bay://app/none/'); s.setSpellCheckerLanguages([]); s.setSpellCheckerEnabled(false); } /* or Chromium fetches a dictionary from Google at the start; the game contacts nobody unless you play together */
   const root = path.join(__dirname, '..', 'dist'); protocol.handle('bay', (q) => { const p = path.normalize(path.join(root, decodeURIComponent(new URL(q.url).pathname))); if (!p.startsWith(root)) return new Response('', { status: 403 }); return net.fetch(pathToFileURL(p).toString()); });
   Menu.setApplicationMenu(null); win = new BrowserWindow({ width: 1280, height: 800, minWidth: 800, minHeight: 500, fullscreen: !process.argv.includes('--windowed'), backgroundColor: '#f2803a', show: false, icon: path.join(__dirname, 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
   win.once('ready-to-show', () => win.show()); win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', (e) => e.preventDefault()); win.webContents.on('before-input-event', (_e, i) => { if (i.type === 'keyDown' && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) win.setFullScreen(!win.isFullScreen()); });
