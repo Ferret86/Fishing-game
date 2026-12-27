@@ -12,7 +12,7 @@ softShadows();
  */
 const SURF = { // base colour work that runs after map * vertex colour
   roof: `{ float r=floor(vMapUv.y*8.); vec2 c=vec2(floor(vMapUv.x*8.+.5*mod(r,2.)),r); float h=h21(c+.5); diffuseColor.rgb*=mix(vec3(.80,.78,.86),vec3(1.14,1.08,1.0),h); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.62,.62),step(.93,fract(h*7.13)));
-    float m=smoothstep(.60,.78,vn(vW.xz*.9+vW.y*.7)*.65+vn(vW.xz*4.+vW.y*3.)*.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.22,.07)*(.7+.6*h),m*.62); }`,
+    float m=smoothstep(.60,.78,vn(vW.xz*1.15)*.65+vn(vW.xz*4.6)*.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.22,.07)*(.7+.6*h),m*.62); }`,
   cobble: `{ float a=vn(vW.xz*.33),b=vn(vW.xz*2.3); diffuseColor.rgb*=mix(vec3(.86,.86,.93),vec3(1.12,1.07,.98),a*.6+b*.4); float g=smoothstep(.62,.80,vn(vW.xz*.55+20.)*.7+b*.3)*smoothstep(.42,.20,dot(texture2D(map,vMapUv).rgb,vec3(.333))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.20,.055),g*.85); }`,
   stone: `{ vec2 q=vec2(vW.x+vW.z,vW.y); float b=vn(floor(vMapUv*vec2(4.,7.))+.37); diffuseColor.rgb*=mix(vec3(.88,.88,.95),vec3(1.10,1.06,1.0),b); float m=smoothstep(.58,.74,vn(q*vec2(.8,1.6))*.6+vn(q*5.)*.4)*(.35+.65*smoothstep(.1,.7,N0.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.22,.08),m*.55); }`,
   wood: `{ vec2 c=vec2(floor(vMapUv.y*8.),floor(vMapUv.x*.7+h21(vec2(floor(vMapUv.y*8.),3.))*5.)); float h=h21(c+.7); diffuseColor.rgb*=mix(vec3(.88,.86,.88),vec3(1.10,1.06,1.0),h); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.4,.45,.15)))*vec3(1.02,1.,.96),.24*smoothstep(.45,.8,vn(vW.xz*.7+vW.y))); }`,
