@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { PaintedMaterial } from './PaintedMaterial.js'; import { Kit, Batch, cards, PIC, SUN, MIR, LAND } from './nature.js'; import { FX, LandShadow } from './fx.js';
+import * as THREE from 'three'; import { PaintedMaterial } from './PaintedMaterial.js'; import { Kit, Batch, cards, PIC, SUN, MIR, LAND } from './nature.js'; import { FX } from './fx.js'; import { LandShadow } from './shadows.js';
 /** Sets out everything world.json lists: near things as models, the same plants further off as cards, and what only drifts by (petals, butterflies). */
 const C = THREE.Color, rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const TREE = ['oak_a', 'oak_b', 'maple', 'birch', 'blossom', 'citrus', 'pine_a', 'pine_b', 'cypress', 'stonepine'];

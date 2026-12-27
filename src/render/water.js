@@ -1,4 +1,5 @@
-import * as THREE from 'three'; import { NOISE, FXU, HAZE, bindFX } from './fx.js';
+import * as THREE from 'three'; import { FX, NOISE, FXU, HAZE, bindFX } from './fx.js';
+const _q = new THREE.Vector4(), _d = new THREE.Vector4();
 /** Simple stylised water: broad teal ripples, planar reflection broken into patches, a seabed seen through the shallows
  *  with moving caustics, foam that hugs the shore and posts, and glowing plankton at night. */
 export class Water {
@@ -56,19 +57,22 @@ export class Water {
     this.mesh = new THREE.Mesh(g, mat);
     const far = new THREE.Shape([new THREE.Vector2(-900, -900), new THREE.Vector2(900, -900), new THREE.Vector2(900, 900), new THREE.Vector2(-900, 900)]); far.holes.push(new THREE.Path([new THREE.Vector2(-65, -70), new THREE.Vector2(65, -70), new THREE.Vector2(65, 20), new THREE.Vector2(-65, 20)]));
     const fg = new THREE.ShapeGeometry(far).rotateX(-Math.PI / 2); this.far = new THREE.Mesh(fg, mat); this.group = new THREE.Group(); this.group.add(this.mesh, this.far); this.mesh.renderOrder = this.far.renderOrder = 2; // after the lids of open boats
-    this.ri = 0;
+    this.ri = 0; this.at = new THREE.Vector4(0, 0, 0, 9); this.looks = [this.mesh, this.far].map((m) => { const g = renderer.getContext(), L = { q: g.createQuery(), on: false, out: false, seen: true, drawn: false }; // asks the graphics card whether any water can be seen
+      m.onBeforeRender = () => { L.drawn = true; if (!L.out) { g.beginQuery(g.ANY_SAMPLES_PASSED_CONSERVATIVE, L.q); L.on = true; } }; m.onAfterRender = () => { if (L.on) { g.endQuery(g.ANY_SAMPLES_PASSED_CONSERVATIVE); L.on = false; L.out = true; } }; L.ask = () => { if (L.out && g.getQueryParameter(L.q, g.QUERY_RESULT_AVAILABLE)) { L.seen = !!g.getQueryParameter(L.q, g.QUERY_RESULT); L.out = false; } const y = L.drawn && L.seen; L.drawn = false; return y; }; return L; });
   }
   ripple(x, z, s = 1) { this.u.rip.value[this.ri++ % 6].set(x, z, this.u.t.value, s); }
   height(x, z) { const t = this.u.t.value; return .055 * (Math.sin(x * .5 + t * .9) + Math.sin(z * .42 - t * .7)); }
   render(scene, camera) {
     this.before?.();
     if (!this.enabled) { this.u.refl.value = 0; return; } this.u.refl.value = 1;
-    const c = this.cam, p = camera.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())).add(p), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    // the mirror is drawn anew every other frame, at once when the view jumps, and not at all while no water is in sight
+    const p = camera.getWorldPosition(new THREE.Vector3()), at = _q.set(p.x, p.y, p.z, camera.rotation.y + camera.rotation.x + camera.fov), cut = _d.subVectors(at, this.at).lengthSq() > .3, seen = this.looks.map((l) => l.ask()).includes(true); if (!cut && (!seen || ++this.frame & 1)) return; this.at.copy(at);
+    const c = this.cam, f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())).add(p), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     c.position.set(p.x, -p.y, p.z); c.up.set(up.x, -up.y, up.z); c.lookAt(f.x, -f.y, f.z); c.projectionMatrix.copy(camera.projectionMatrix); c.updateMatrixWorld();
     // oblique near plane at the surface
     this.plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, .02, 0)).applyMatrix4(c.matrixWorldInverse); const v = new THREE.Vector4(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant), P = c.projectionMatrix.elements;
     const q = new THREE.Vector4((Math.sign(v.x) + P[8]) / P[0], (Math.sign(v.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); v.multiplyScalar(2 / v.dot(q)); P[2] = v.x; P[6] = v.y; P[10] = v.z + 1; P[14] = v.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     this.mat4.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
-    const md = (this.hideInMirror || []).filter((o) => o?.visible); md.forEach((o) => (o.visible = false)); this.group.visible = false; const sh = this.r.shadowMap.autoUpdate, rt = this.r.getRenderTarget(); this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, c); this.r.setRenderTarget(rt); this.r.shadowMap.autoUpdate = sh; this.group.visible = true; md.forEach((o) => (o.visible = true));
+    const md = (this.hideInMirror || []).filter((o) => o?.visible); md.forEach((o) => (o.visible = false)); this.group.visible = false; const sh = this.r.shadowMap.autoUpdate, rt = this.r.getRenderTarget(); this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(this.rt); this.r.clear(); FX.mir.value = 1; this.r.render(scene, c); FX.mir.value = 0; this.r.setRenderTarget(rt); this.r.shadowMap.autoUpdate = sh; this.group.visible = true; md.forEach((o) => (o.visible = true));
   }
 }
